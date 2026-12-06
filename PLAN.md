@@ -444,7 +444,7 @@ domino-sim/      Headless balancing bot: plays 10,000 seeded runs → score curv
   The scratch-for-java **Tiled** extension is an option if layouts become more visual later.
 - **Rendering:** fixed cell size (e.g. 72 px at 1080p, so a 12×8 grid fits next to the hand and HUD).
   Each cell is a sprite, and each stone is a sprite spanning two cells. No camera is needed.
-- **Stones are rotated at runtime.** The Kenney PNGs are vertical (256×512) and get rotated by 90° when horizontal.
+- **Stones are rotated at runtime.** The stone pictures are vertical (20×40 art pixels) and get turned by 90° when horizontal.
 - **Steam:** a `SteamService` interface, with steamworks4j behind it. The game must run without Steam for development and teaching.
 - **Packaging:** `jlink` + `jpackage` per OS with a bundled JRE. Use the native Linux build on Steam Deck, not Proton.
 - **Build:** Maven multi-module, GitHub Actions matrix build (Win/Linux/Mac), core unit tests run in CI.
@@ -509,15 +509,13 @@ explains sizes, names, the palette and how to add pictures by hand.
 | Music (4 tracks) | Our own, composed and synthesized by `tools/build_music.py`: title, crypt (the plots), studio (Ossa, a waltz), boss. All in A minor, the key of the scoring sounds, so combos play in tune with the music; seamless loops, crossfaded per screen (`Music.java`), volume in the settings. |
 | Steam capsule art, trailer | Still open: a pixel artist for the capsule (required for store visibility) |
 
-The older painted art in `art/generated/` is no longer used.
-
 ---
 
 ## 8. Milestones
 
 | # | Milestone | Content | Exit criterion |
 |---|---|---|---|
-| M0 | Setup | Maven modules, Window, stones rendered from the Kenney assets, **shader spike** (one sprite shader + one stage shader) | Stone visible and draggable; the shader API is understood |
+| M0 | Setup | Maven modules, Window, stones rendered from the Kenney assets (since replaced by our own pixel art), **shader spike** (one sprite shader + one stage shader) | Stone visible and draggable; the shader API is understood |
 | M1 | **Core prototype** | Grid, legal moves, hand, plays/knocks, 4 patterns, 3 cell types, one table | **It's fun** after 20 test tables. Do a paper prototype first! |
 | M2 | Run loop | Halls, score lines, shop (stones, removal, patterns), save | A full 8-hall run with no specials |
 | M3 | Content 1 | 15 house rules, 6 inlays, 6 tools, 4 bosses with grid twists, cell shop | Synergy builds feel distinct |
@@ -539,7 +537,7 @@ one table with a target of 300 and 4 plays.
 1. **Title:** "Boneyard" is a working title; it needs a trademark and Steam search check.
 2. **Grid size:** is 12×8 right? Smaller grids make blocking and space more important; larger grids are more relaxed.
    Should the grid size grow with the halls?
-3. **Art direction:** keep the Kenney cartoon style and extend it, or commission a distinct look?
+3. ~~**Art direction:** keep the Kenney cartoon style and extend it, or commission a distinct look?~~ Settled: our own pixel art, one palette (`art/pixel/palette.hex`).
 4. **Matador:** base pattern for everyone, or only unlocked through rules, stones or bags (current proposal)?
 5. **Repository:** open source from day one (as a reference), or publish the code at launch?
    Note: if the code is open, the paid art and music assets need a separate license.

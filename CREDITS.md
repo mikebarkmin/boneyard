@@ -7,7 +7,6 @@
 - **Stones, grid cells, UI and logo:** pixel art drawn by `tools/build_assets.py` for this project.
 - **House rule and tool icons, boss portraits:** pixel art generated with OpenAI Codex image
   generation from `art/pixel/CODEX_PIXEL_BRIEF.md`, snapped to the game's palette.
-- `art/generated/` holds earlier painted art made the same way; the game no longer uses it.
 
 ## Fonts
 - **Jersey 10** by Sarah Cadigan-Fried, © 2023 The Soft Type Project Authors,
@@ -19,4 +18,5 @@
 - The music in `assets/music/` is composed and synthesized for this project by `tools/build_music.py`.
 
 ## Other
-- `kenney_domino-pack/` (Kenney, CC0) was the starting point for the stone designs.
+- Kenney's domino pack (CC0) was the starting point for the first stone designs; the stones are now
+  our own pixel art and the pack is no longer part of the project.

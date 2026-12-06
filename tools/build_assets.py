@@ -31,7 +31,6 @@ OUT = os.path.join(ROOT, "domino-game", "src", "main", "resources", "assets")
 PIXEL = os.path.join(ROOT, "art", "pixel")
 TEMPLATES = os.path.join(PIXEL, "templates")
 SRC = os.path.join(PIXEL, "src")          # pixel art drawn on a grid and enlarged (from Codex)
-PAINTED = os.path.join(ROOT, "art", "generated")  # older painted art, used as a fallback
 FORCE = "--force" in sys.argv
 
 # ---- the palette -----------------------------------------------------------------------------
@@ -909,12 +908,10 @@ def build_logo() -> None:
 
 # ---- icons -------------------------------------------------------------------------------------
 # House rules and tools are 32 x 32, boss portraits 64 x 64.
-# Sources, best first: art/pixel/src (pixel art drawn on a grid and enlarged: snapped back to its
-# grid), then the older painted art (shrunk and mapped to the palette).
+# Source: art/pixel/src (pixel art drawn on a grid and enlarged), snapped back to its grid. An icon
+# without a source shows as the "unknown" icon in the game.
 
 ICONS = {"rules": 32, "tools": 32, "bosses": 64}
-# painted pictures that must not be used (the game shows the "unknown" icon until a new one exists)
-SKIP_PAINTED = {"rules/all_threes"}
 
 
 def snap(img: Image.Image, n: int) -> Image.Image:
@@ -940,35 +937,15 @@ def snap(img: Image.Image, n: int) -> Image.Image:
     return result
 
 
-def shrink(img: Image.Image, n: int, keep_background: bool) -> Image.Image:
-    img = img.convert("RGBA").resize((n, n), Image.Resampling.LANCZOS)
-    result = canvas(n, n)
-    for y in range(n):
-        for x in range(n):
-            p = img.getpixel((x, y))
-            if p[3] >= 128 or keep_background:
-                result.putpixel((x, y), rgba(nearest(p[:3])))
-    return result
-
-
 def build_icons() -> None:
     for group, n in ICONS.items():
-        names = set()
-        for folder in (os.path.join(SRC, group), os.path.join(PAINTED, group)):
-            if os.path.isdir(folder):
-                names |= {f[:-4] for f in os.listdir(folder)
-                          if f.endswith(".png") and (folder.startswith(SRC) or f"{group}/{f[:-4]}" not in SKIP_PAINTED)}
+        folder = os.path.join(SRC, group)
+        names = sorted(f[:-4] for f in os.listdir(folder) if f.endswith(".png")) if os.path.isdir(folder) else []
         written = 0
-        for name in sorted(names):
-            src = os.path.join(SRC, group, name + ".png")
-            if os.path.exists(src):
-                img = snap(Image.open(src), n)
-                if group != "bosses":
-                    img = outline(img)
-            else:
-                img = shrink(Image.open(os.path.join(PAINTED, group, name + ".png")), n, group == "bosses")
-                if group != "bosses":
-                    img = outline(img)
+        for name in names:
+            img = snap(Image.open(os.path.join(folder, name + ".png")), n)
+            if group != "bosses":
+                img = outline(img)
             written += save(img, out(group, name + ".png"))
         print(f"{group}: {written} written of {len(names)}")
 
