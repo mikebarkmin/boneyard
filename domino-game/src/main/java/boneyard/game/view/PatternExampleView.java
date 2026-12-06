@@ -12,6 +12,7 @@ import boneyard.game.Style;
 import boneyard.game.ui.Label;
 import boneyard.game.ui.Overlay;
 import boneyard.game.ui.Panel;
+import boneyard.game.ui.TextWrap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -64,13 +65,14 @@ public final class PatternExampleView {
       ring.disableHitbox();
       this.sprites.add(overlay.add(ring));
     }
-    double ty = cy - h / 2 - 16;
-    this.texts.add(overlay.add(new Label(I18n.t("patterns.example.play"), cx, cy + h / 2 + 22, Style.TEXT,
+    double ty = cy - h / 2 - 20;
+    String caption = caption(pattern, example);
+    double captionHeight = TextWrap.layout(caption, Style.TEXT, width).height();
+    this.texts.add(overlay.add(new Label(I18n.t("patterns.example.play"), cx, cy + h / 2 + 47, Style.TEXT,
         Style.MUTED, TextAlign.CENTER, width)));
-    this.texts.add(overlay.add(new Label(caption(pattern, example), cx, ty, Style.TEXT, Style.BRASS_LIGHT,
-        TextAlign.CENTER, width)));
-    this.texts.add(overlay.add(new Label(boneyard.game.Names.patternDesc(pattern), cx, ty - 22, Style.TEXT,
-        Style.BONE, TextAlign.CENTER, width)));
+    this.texts.add(overlay.add(new Label(caption, cx, ty, Style.TEXT, Style.BRASS_LIGHT, TextAlign.CENTER, width)));
+    this.texts.add(overlay.add(new Label(boneyard.game.Names.patternDesc(pattern), cx, ty - captionHeight - 4,
+        Style.TEXT, Style.BONE, TextAlign.CENTER, width)));
   }
 
   /** The numbers that make the pattern: the open ends and their sum, a joint of 7, an empty hand. */

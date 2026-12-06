@@ -26,7 +26,7 @@ public class SettingsStage extends BaseStage {
   public SettingsStage(Supplier<? extends Stage> back) {
     super();
     this.back = back;
-    this.add(new Panel(0, 0, 380, 340));
+    this.add(new Panel(0, 0, 432, 340));
     this.add(new Label(I18n.t("settings.title"), 0, 144, Style.TEXT_BIG, Style.BRASS_LIGHT));
     Settings s = Session.settings;
     this.row("settings.language", st -> I18n.t("lang." + st.language), st -> {
@@ -53,7 +53,7 @@ public class SettingsStage extends BaseStage {
       st.fullScreen = !st.fullScreen;
       Window.getInstance().setFullScreen(st.fullScreen);
     });
-    this.add(new Label(I18n.t("settings.note"), 0, this.rowY - 2, Style.TEXT, Style.MUTED));
+    this.add(new Label(I18n.t("settings.note"), 0, -121, Style.TEXT, Style.MUTED));
     this.add(new UiButton(I18n.t("button.back"), 0, -144, 120, 24, "button_green", this::leave));
     s.save();
   }
@@ -72,7 +72,7 @@ public class SettingsStage extends BaseStage {
       button.setText(value.apply(Session.settings));
     });
     this.add(button);
-    this.rowY -= 26;
+    this.rowY -= 24;
   }
 
   private void leave() {

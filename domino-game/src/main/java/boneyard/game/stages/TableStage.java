@@ -60,17 +60,21 @@ public class TableStage extends BaseStage {
   // house rules, tools, the boneyard and the menu buttons.
   static final double GRID_X = 0;
   // the board at double size: 8 x 6 cells of 40 px (320 x 240), one status line above it
-  static final double GRID_Y = 39;
+  static final double GRID_Y = 29;
   static final double CELL = 40;
   static final double HAND_X = GRID_X;
-  static final double HAND_Y = -132;
-  static final double LEFT_X = -262;
-  static final double RIGHT_X = 262;
-  static final double COLUMN_W = 112;
+  static final double HAND_Y = -134;
+  static final double LEFT_X = -254;
+  static final double RIGHT_X = 254;
+  static final double COLUMN_W = 124;
+  private static final double COLUMN_Y = -12;
+  private static final double COLUMN_H = 320;
+  static final double SCORE_Y = -56;
+  static final double TABLE_ICON_Y = 68;
   /** The play buttons sit in the right column, under the boneyard. */
   static final double BUTTON_X = RIGHT_X;
-  static final double BUTTON_W = 96;
-  static final double PILE_Y = -40;
+  static final double BUTTON_W = 104;
+  static final double PILE_Y = -29;
 
   private final RunState run;
   private final TableState table;
@@ -90,8 +94,8 @@ public class TableStage extends BaseStage {
   private final Label bossTwist;
   // middle
   private final Label status;
-  private static final double CHIP_W = 48;
-  private static final double CHIP_H = 18;
+  private static final double CHIP_W = 54;
+  private static final double CHIP_H = 20;
   /** The points and Mult chips, which punch (grow for a moment) when their number changes. */
   private final Panel pointsChip;
   private final Panel multChip;
@@ -101,9 +105,9 @@ public class TableStage extends BaseStage {
   private final SoulFire soulFire;
   /** The place of this table: ground, walls, scene and weather. */
   private final BoardStyle style;
-  /** The hint of the moment, and the preview of the staged stones: the status line shows one. */
+  /** The status line shows a play hint or the patterns made by the staged stones. */
   private String hint = "";
-  private String preview = "";
+  private String stagedPatterns = "";
   private final UiButton playButton;
   private final UiButton knockButton;
   private final UiButton undoButton;
@@ -140,79 +144,82 @@ public class TableStage extends BaseStage {
 
     // ---- left column: where we are and the numbers ------------------------------------------
     double lx = LEFT_X;
-    this.add(new Panel(lx, 0, COLUMN_W, 356));
+    this.add(new Panel(lx, COLUMN_Y, COLUMN_W, COLUMN_H));
     this.add(new Label(run.isEndless() ? I18n.t("table.hall.endless", run.hall())
-        : I18n.t("table.hall", run.hall(), RunState.HALLS), lx, 164, Style.TEXT, Style.BRASS_LIGHT));
-    this.add(new Label(this.tableName, lx, 146, Style.TEXT, boss != null ? Style.BAD : Style.BONE));
+        : I18n.t("table.hall", run.hall(), RunState.HALLS), lx, 132, Style.TEXT, Style.BRASS_LIGHT));
+    this.add(new Label(this.tableName, lx, 112, Style.TEXT, boss != null ? Style.BAD : Style.BONE,
+        TextAlign.CENTER, COLUMN_W - 20));
     if (boss != null) {
-      IconSlot portrait = new IconSlot(this.tooltip, lx, 100);
+      IconSlot portrait = new IconSlot(this.tooltip, lx, TABLE_ICON_Y);
       portrait.setIcon(Assets.boss(boss.id()));
+      portrait.setSize(50);
       this.add(portrait);
     } else {
       Sprite stone = new Sprite();
       stone.addCostume("s", Assets.stone(theme, 5, 6));
-      stone.setPosition(lx, 100);
+      stone.setPosition(lx, TABLE_ICON_Y);
       stone.setDirection(0);
       stone.disableHitbox();
       this.add(stone);
     }
-    this.bossTwist = new Label("", lx, 66, Style.TEXT, Style.BAD, TextAlign.CENTER, COLUMN_W - 8);
+    this.bossTwist = new Label("", lx, 40, Style.TEXT, Style.BAD, TextAlign.CENTER, COLUMN_W - 20);
     this.add(this.bossTwist);
-    this.add(new Label(I18n.t("table.target"), lx, 34, Style.TEXT, Style.MUTED));
-    this.add(new Label(Style.number(table.target()), lx, 14, Style.TEXT_BIG, Style.BRASS));
-    this.add(new Label(I18n.t("table.score"), lx, -14, Style.TEXT, Style.MUTED));
-    this.scoreLabel = new Label("0", lx, -34, Style.TEXT_BIG, Style.BONE);
+    // each label 20 px above its number (6 px clear under the label), the pairs 8 px apart
+    this.add(new Label(I18n.t("table.target"), lx, 4, Style.TEXT, Style.MUTED));
+    this.add(new Label(Style.number(table.target()), lx, -16, Style.TEXT_BIG, Style.BRASS).fitWidth(COLUMN_W - 20));
+    this.add(new Label(I18n.t("table.score"), lx, SCORE_Y + 20, Style.TEXT, Style.MUTED));
+    this.scoreLabel = new Label("0", lx, SCORE_Y, Style.TEXT_BIG, Style.BONE).fitWidth(COLUMN_W - 20);
     this.add(this.scoreLabel);
 
-    this.soulFire = new SoulFire(lx, -43);
+    this.soulFire = new SoulFire(lx, -60);
     this.add(this.soulFire);
-    this.pointsChip = new Panel("chip_points", lx - 27, -66, CHIP_W, CHIP_H);
-    this.multChip = new Panel("chip_mult", lx + 27, -66, CHIP_W, CHIP_H);
+    this.pointsChip = new Panel("chip_points", lx - 31, -81, CHIP_W, CHIP_H);
+    this.multChip = new Panel("chip_mult", lx + 31, -81, CHIP_W, CHIP_H);
     this.add(this.pointsChip);
     this.add(this.multChip);
-    this.pointsLabel = new Label("0", lx - 27, -65, Style.TEXT, Style.BONE);
-    this.multLabel = new Label("0", lx + 27, -65, Style.TEXT, Style.BONE);
+    this.pointsLabel = new Label("0", lx - 31, -80, Style.TEXT, Style.BONE);
+    this.multLabel = new Label("0", lx + 31, -80, Style.TEXT, Style.BONE);
     this.add(this.pointsLabel);
     this.add(this.multLabel);
-    this.add(new Label("x", lx, -65, Style.TEXT, Style.BONE));
+    this.add(new Label("x", lx, -80, Style.TEXT, Style.BONE));
 
-    // two rows, label left and number right: "VERSCHARREN" needs the whole width
-    this.add(new Label(I18n.t("table.plays"), lx - 53, -96, Style.TEXT, Style.MUTED, TextAlign.LEFT, 0));
-    this.add(new Label(I18n.t("table.knocks"), lx - 53, -118, Style.TEXT, Style.MUTED, TextAlign.LEFT, 0));
-    this.playsLabel = new Label("", lx + 53, -96, Style.TEXT_BIG, Style.POINTS, TextAlign.RIGHT, 0);
-    this.knocksLabel = new Label("", lx + 53, -118, Style.TEXT_BIG, Style.MULT, TextAlign.RIGHT, 0);
+    // Keep room for the translated counter names and the numbers on the same row.
+    this.add(new Label(I18n.t("table.plays"), lx - 51, -107, Style.TEXT, Style.MUTED, TextAlign.LEFT, 0));
+    this.add(new Label(I18n.t("table.knocks"), lx - 51, -128, Style.TEXT, Style.MUTED, TextAlign.LEFT, 0));
+    this.playsLabel = new Label("", lx + 51, -107, Style.TEXT, Style.POINTS, TextAlign.RIGHT, 0);
+    this.knocksLabel = new Label("", lx + 51, -128, Style.TEXT, Style.MULT, TextAlign.RIGHT, 0);
     this.add(this.playsLabel);
     this.add(this.knocksLabel);
-    this.soulsLabel = new SoulCount(lx, -152, Style.TEXT_BIG);
+    this.soulsLabel = new SoulCount(lx, -151, Style.TEXT_BIG).fitWidth(COLUMN_W - 20);
     this.add(this.soulsLabel);
 
     // ---- middle: grid, hand, buttons --------------------------------------------------------
     this.grid = new GridView(this, table.grid(), theme, style, GRID_X, GRID_Y, CELL);
-    this.status = new Label("", GRID_X, 172, Style.TEXT, Style.BONE).withShadow();
+    this.status = new Label("", GRID_X, 166, Style.TEXT, Style.BONE).withShadow();
     this.add(this.status);
     this.hand = new HandView(this, theme, HAND_X, HAND_Y, RIGHT_X, PILE_Y);
     this.hand.onClick(this::handClicked);
-    this.playButton = new UiButton(I18n.t("button.play"), BUTTON_X, -80, BUTTON_W, 22, "button_green", this::play);
-    this.knockButton = new UiButton(I18n.t("button.knock"), BUTTON_X, -103, BUTTON_W, 19, this::knock);
-    this.undoButton = new UiButton(I18n.t("button.undo"), BUTTON_X, -124, BUTTON_W, 19, "button_blue", this::unstage);
-    this.sortButton = new UiButton(I18n.t("button.sort"), BUTTON_X, -145, BUTTON_W, 19, "button_blue", this::sortHand);
+    this.playButton = new UiButton(I18n.t("button.play"), BUTTON_X, -61, BUTTON_W, 22, "button_green", this::play);
+    this.knockButton = new UiButton(I18n.t("button.knock"), BUTTON_X, -84, BUTTON_W, 22, this::knock);
+    this.undoButton = new UiButton(I18n.t("button.undo"), BUTTON_X, -107, BUTTON_W, 22, "button_blue", this::unstage);
+    this.sortButton = new UiButton(I18n.t("button.sort"), BUTTON_X, -130, BUTTON_W, 22, "button_blue", this::sortHand);
     this.playButton.withTooltip(this.tooltip, I18n.t("button.play"), I18n.t("button.play.tip"));
     this.knockButton.withTooltip(this.tooltip, I18n.t("button.knock"), I18n.t("button.knock.tip"));
 
     // ---- right column: house rules, tools, the boneyard, menu --------------------------------
     double rx = RIGHT_X;
-    this.add(new Panel(rx, 0, COLUMN_W, 356));
-    this.add(new Label(I18n.t("table.rules"), rx, 164, Style.TEXT, Style.BRASS_LIGHT));
+    this.add(new Panel(rx, COLUMN_Y, COLUMN_W, COLUMN_H));
+    this.add(new Label(I18n.t("table.rules"), rx, 132, Style.TEXT, Style.BRASS_LIGHT));
     for (int i = 0; i < RunState.RULE_SLOTS; i++) {
       double sx = i < 3 ? rx - 36 + i * 36 : rx - 18 + (i - 3) * 36;
-      IconSlot slot = new IconSlot(this.tooltip, sx, i < 3 ? 132 : 94);
+      IconSlot slot = new IconSlot(this.tooltip, sx, i < 3 ? 105 : 70);
       this.ruleSlots.add(slot);
       this.add(slot);
     }
-    this.add(new Label(I18n.t("table.tools"), rx, 56, Style.TEXT, Style.BRASS_LIGHT));
+    this.add(new Label(I18n.t("table.tools"), rx, 43, Style.TEXT, Style.BRASS_LIGHT));
     for (int i = 0; i < RunState.TOOL_SLOTS; i++) {
       final int index = i;
-      IconSlot slot = new IconSlot(this.tooltip, rx - 18 + i * 36, 24);
+      IconSlot slot = new IconSlot(this.tooltip, rx - 18 + i * 36, 17);
       slot.setAction(() -> {
         if (Input.isLeft()) {
           this.useTool(index);
@@ -221,20 +228,23 @@ public class TableStage extends BaseStage {
       this.toolSlots.add(slot);
       this.add(slot);
     }
-    this.add(new Label(I18n.t("table.boneyard"), rx, -10, Style.TEXT, Style.BRASS_LIGHT));
+    this.add(new Label(I18n.t("table.boneyard"), rx, -9, Style.TEXT, Style.BRASS_LIGHT));
     Sprite pile = new Sprite();
     pile.addCostume("back", Assets.stoneBack(theme));
-    pile.setPosition(rx - 16, PILE_Y);
+    // lying on its side (20 px tall, not 40): the column has no room for a standing stone between
+    // the heading and the play buttons
+    pile.setPosition(rx - 20, PILE_Y);
+    pile.setDirection(0);
     pile.disableHitbox();
     this.add(pile);
-    this.pileLabel = new Label("", rx + 14, PILE_Y, Style.TEXT, Style.BONE);
+    this.pileLabel = new Label("", rx + 24, PILE_Y, Style.TEXT, Style.BONE);
     this.add(this.pileLabel);
     // the patterns and the bag are in the menu now, so the column has room for the play buttons
     this.add(this.playButton);
     this.add(this.knockButton);
     this.add(this.undoButton);
     this.add(this.sortButton);
-    this.add(new UiButton(I18n.t("button.menu"), rx, -167, BUTTON_W, 17, "button", this::showMenu)
+    this.add(new UiButton(I18n.t("button.menu"), rx, -153, BUTTON_W, 22, "button", this::showMenu)
         .withTooltip(this.tooltip, I18n.t("button.menu"), I18n.t("button.menu.tip")));
 
     this.animator = new ScoreAnimator(this, this.grid, this.fx);
@@ -256,7 +266,7 @@ public class TableStage extends BaseStage {
   }
 
   void showCalc(double points, double mult) {
-    this.pointsLabel.showText(Style.number(Math.round(points)));
+    this.pointsLabel.showText(Style.chipPoints(Math.round(points)));
     this.multLabel.showText(Style.mult(mult));
   }
 
@@ -643,7 +653,7 @@ public class TableStage extends BaseStage {
     this.deselect();
     this.hand.clearMarks();
     ScoreResult result = this.table.play();
-    this.preview = "";
+    this.stagedPatterns = "";
     this.renderStatus();
     this.setStatus("");
     this.animator.start(result, this.shownScore, () -> this.afterPlay(result));
@@ -747,19 +757,19 @@ public class TableStage extends BaseStage {
   }
 
   private void showCleared(TableReward reward) {
-    Overlay o = this.openOverlay(340, 190);
-    o.title(I18n.t("cleared.title"), 70, Style.BRASS_LIGHT);
-    o.label(I18n.t("cleared.score", Style.number(this.table.score()), Style.number(this.table.target())), 0, 42,
+    Overlay o = this.openOverlay(464, 224);
+    o.title(I18n.t("cleared.title"), 86, Style.BRASS_LIGHT);
+    o.label(I18n.t("cleared.score", Style.number(this.table.score()), Style.number(this.table.target())), 0, 55,
         Style.TEXT, Style.BONE);
-    o.label(I18n.t("cleared.reward", reward.base()), 0, 20, Style.TEXT, Style.SOULS);
-    o.label(I18n.t("cleared.plays", reward.unusedPlays()), 0, 2, Style.TEXT, Style.SOULS);
-    o.label(I18n.t("cleared.total", reward.total()), 0, -24, Style.TEXT_BIG, Style.SOULS);
+    o.label(I18n.t("cleared.reward", reward.base()), 0, 31, Style.TEXT, Style.SOULS);
+    o.label(I18n.t("cleared.plays", reward.unusedPlays()), 0, 10, Style.TEXT, Style.SOULS);
+    o.label(I18n.t("cleared.total", reward.total()), 0, -19, Style.TEXT_BIG, Style.SOULS);
     if (reward.destroyedStones() > 0) {
-      o.label(I18n.t("cleared.destroyed", reward.destroyedStones()), 0, -48, Style.TEXT, Style.BAD);
+      o.label(I18n.t("cleared.destroyed", reward.destroyedStones()), 0, -53, Style.TEXT, Style.BAD);
     }
     boolean lastBoss = this.table.offer().kind() == TableKind.BOSS && this.run.hall() == RunState.HALLS
         && !this.run.isEndless();
-    o.button(I18n.t("button.continue"), 0, -72, 120, () -> {
+    o.button(I18n.t("button.continue"), 0, -84, 132, () -> {
       if (lastBoss) {
         this.run.advance();
         Session.achievements.runWon();
@@ -773,12 +783,12 @@ public class TableStage extends BaseStage {
   }
 
   private void showLost() {
-    Overlay o = this.openOverlay(440, 190);
-    o.title(I18n.t("lost.title"), 70, Style.BAD);
-    o.label(I18n.t("cleared.score", Style.number(this.table.score()), Style.number(this.table.target())), 0, 42,
+    Overlay o = this.openOverlay(464, 224);
+    o.title(I18n.t("lost.title"), 86, Style.BAD);
+    o.label(I18n.t("cleared.score", Style.number(this.table.score()), Style.number(this.table.target())), 0, 55,
         Style.TEXT, Style.BONE);
-    o.paragraph(I18n.t("lost.text"), 0, 16, 380);
-    o.button(I18n.t("button.continue"), 0, -72, 120, () -> this.go(() -> new GameOverStage(this.run, false)));
+    o.paragraph(I18n.t("lost.text"), 0, 25, 420);
+    o.button(I18n.t("button.continue"), 0, -84, 132, () -> this.go(() -> new GameOverStage(this.run, false)));
   }
 
   // ---- overlays --------------------------------------------------------------------------
@@ -789,16 +799,16 @@ public class TableStage extends BaseStage {
       return;
     }
     // the list on the left, an example board of the pattern under the pointer on the right
-    Overlay o = this.openOverlay(600, 310);
-    o.title(I18n.t("patterns.title"), 130, Style.BRASS_LIGHT);
+    Overlay o = this.openOverlay(624, 324);
+    o.title(I18n.t("patterns.title"), 136, Style.BRASS_LIGHT);
     this.patternNames.clear();
     double y = PATTERN_TOP;
     for (Pattern p : Pattern.values()) {
-      this.patternNames.add(o.add(new Label(Names.pattern(p), -284, y, Style.TEXT, Style.BONE, TextAlign.LEFT, 0)));
-      o.add(new Label(Names.patternValue(p, this.run.levels()), 44, y, Style.TEXT, Style.BRASS, TextAlign.RIGHT, 0));
+      this.patternNames.add(o.add(new Label(Names.pattern(p), -290, y, Style.TEXT, Style.BONE, TextAlign.LEFT, 0)));
+      o.add(new Label(Names.patternValue(p, this.run.levels()), -20, y, Style.TEXT, Style.BRASS, TextAlign.RIGHT, 0));
       y -= PATTERN_ROW;
     }
-    o.button(I18n.t("button.close"), 0, -130, 100, this::closeOverlay);
+    o.button(I18n.t("button.close"), -156, -133, 100, this::closeOverlay);
     o.onClose(() -> {
       if (this.patternExample != null) {
         this.patternExample.remove();
@@ -830,7 +840,7 @@ public class TableStage extends BaseStage {
       this.patternNames.get(i).setTextColor(i == index ? Style.BRASS_LIGHT : Style.BONE);
     }
     this.patternExample = new PatternExampleView(this.patternOverlay, Pattern.values()[index],
-        this.run.bagType().theme, 174, 34, 244);
+        this.run.bagType().theme, 152, 0, 284);
   }
 
   /** For the tour: the example of one pattern, wherever the pointer is. */
@@ -849,7 +859,7 @@ public class TableStage extends BaseStage {
     double mx = this.getMouseX();
     double my = this.getMouseY();
     int index = (int) Math.round((PATTERN_TOP - my) / PATTERN_ROW);
-    if (mx > -296 && mx < 52 && index >= 0 && index < Pattern.values().length) {
+    if (mx > -300 && mx < -8 && index >= 0 && index < Pattern.values().length) {
       this.showPatternExample(index);
     }
   }
@@ -859,7 +869,7 @@ public class TableStage extends BaseStage {
       this.closeOverlay();
       return;
     }
-    BagOverlay.show(this, this.openOverlay(400, 320), this.run, this.table, null, this::closeOverlay);
+    BagOverlay.show(this, this.openOverlay(BagOverlay.WIDTH, BagOverlay.HEIGHT), this.run, this.table, null, this::closeOverlay);
   }
 
   void showMenu() {
@@ -867,8 +877,8 @@ public class TableStage extends BaseStage {
       this.closeOverlay();
       return;
     }
-    Overlay o = this.openOverlay(200, 226);
-    o.title(I18n.t("menu.title"), 88, Style.BRASS_LIGHT);
+    Overlay o = this.openOverlay(224, 248);
+    o.title(I18n.t("menu.title"), 96, Style.BRASS_LIGHT);
     o.button(I18n.t("button.resume"), 0, 56, 150, this::closeOverlay);
     o.button(I18n.t("button.patterns") + "  (Tab)", 0, 30, 150, () -> {
       this.closeOverlay();
@@ -888,7 +898,7 @@ public class TableStage extends BaseStage {
     });
     String code = boneyard.core.run.SeedCode.format(this.run.seed());
     o.label(I18n.t("menu.seed", code), 0, -76, Style.TEXT, Style.MUTED);
-    o.button(I18n.t("seed.copy"), 0, -98, 150, () -> boneyard.game.Clipboard.copy(code));
+    o.button(I18n.t("seed.copy"), 0, -98, 164, () -> boneyard.game.Clipboard.copy(code));
   }
 
   // ---- refreshing the view ---------------------------------------------------------------
@@ -899,13 +909,12 @@ public class TableStage extends BaseStage {
   }
 
   /**
-   * One line above the board: while stones are staged and none is held, what they would score;
-   * otherwise the hint of the moment.
+   * Shows placement hints while a stone is held and the current patterns after it is placed.
    */
   private void renderStatus() {
-    boolean showPreview = !this.preview.isEmpty() && (this.hand == null || this.hand.selected() == null);
-    this.status.setTextColor(showPreview ? Style.BRASS_LIGHT : Style.BONE);
-    this.status.showText(showPreview ? this.preview : this.hint);
+    boolean showPatterns = !this.stagedPatterns.isEmpty() && this.hand.selected() == null;
+    this.status.setTextColor(showPatterns ? Style.BRASS_LIGHT : Style.BONE);
+    this.status.showText(showPatterns ? this.stagedPatterns : this.hint);
   }
 
   private void refreshNumbers() {
@@ -948,15 +957,13 @@ public class TableStage extends BaseStage {
 
   private void updatePreview() {
     if (this.table.pending().isEmpty()) {
-      this.preview = "";
+      this.stagedPatterns = "";
       this.renderStatus();
       this.showCalc(0, 0);
       return;
     }
     ScoreResult result = this.table.preview();
-    String names = result.triggered().stream().map(Names::pattern).collect(Collectors.joining("  ·  "));
-    // the points x Mult are on the chips; the status line names the patterns and the total
-    this.preview = (names.isEmpty() ? I18n.t("preview.none") : names) + "   =  " + Style.number(result.total());
+    this.stagedPatterns = result.triggered().stream().map(Names::pattern).collect(Collectors.joining(" · "));
     this.renderStatus();
     this.showCalc(result.points(), result.mult());
   }
@@ -974,7 +981,7 @@ public class TableStage extends BaseStage {
 
   /** Turns this plot into the guided tutorial plot (see {@link boneyard.core.run.Tutorial}). */
   public void startTutorial() {
-    this.coach = new boneyard.game.ui.Coach(this, GRID_X, 149, 404);
+    this.coach = new boneyard.game.ui.Coach(this, GRID_X, 172, 374);
     this.coachTick();
   }
 
@@ -1042,7 +1049,7 @@ public class TableStage extends BaseStage {
       return;
     }
     // tooltips for the table, the boneyard, the hand and the grid
-    this.tooltip.requestIn(LEFT_X, 124, COLUMN_W, 104, this.tableName, this.tableDesc);
+    this.tooltip.requestIn(LEFT_X, 92, COLUMN_W, 82, this.tableName, this.tableDesc);
     this.tooltip.requestIn(RIGHT_X, PILE_Y, COLUMN_W, 44, I18n.t("table.boneyard"), I18n.t("table.boneyard.tip"));
     Stone hovered = this.dragging ? null : this.hand.hovered();
     if (hovered != null) {

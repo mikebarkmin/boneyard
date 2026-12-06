@@ -7,6 +7,7 @@ import boneyard.core.model.Cell;
 import boneyard.core.model.CellType;
 import boneyard.core.model.Grid;
 import boneyard.core.model.Inlay;
+import boneyard.core.model.OpenEnd;
 import boneyard.core.model.PlacedStone;
 import boneyard.core.model.Placement;
 import boneyard.core.model.Pos;
@@ -275,10 +276,11 @@ public final class TableState {
     }
     List<Stone> back = new ArrayList<>(List.of(target.stone()));
     for (PlacedStone old : later) {
+      Placement previous = old.placement();
       Placement again = this.legalMoves(old.stone()).stream()
           .filter(p -> p.first().equals(old.first()) && p.second().equals(old.second())
-              && p.firstValue() == old.placement().firstValue() && p.secondValue() == old.placement().secondValue()
-              && p.join().isBroken() == old.placement().join().isBroken())
+              && p.firstIsTop() == previous.firstIsTop()
+              && sameEnd(p.end(), previous.end()) && p.join().isBroken() == previous.join().isBroken())
           .findFirst().orElse(null);
       if (again != null) {
         this.stage(again);
@@ -287,6 +289,10 @@ public final class TableState {
       }
     }
     return back;
+  }
+
+  private static boolean sameEnd(OpenEnd a, OpenEnd b) {
+    return a == null ? b == null : b != null && a.pos().equals(b.pos()) && a.owner().stone() == b.owner().stone();
   }
 
   /** For tests and the debug key: the score jumps to the score line, so the table is won. */

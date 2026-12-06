@@ -11,6 +11,7 @@ import boneyard.game.Session;
 import boneyard.game.Style;
 import boneyard.game.ui.Label;
 import boneyard.game.ui.Panel;
+import boneyard.game.ui.TextWrap;
 import boneyard.game.ui.UiButton;
 import org.openpatch.scratch.KeyCode;
 import org.openpatch.scratch.Sprite;
@@ -24,24 +25,28 @@ import org.openpatch.scratch.TextAlign;
 public class BagSelectStage extends BaseStage {
 
   private static final int MAX_SEED = 24;
+  private static final double SEED_X = 49;
+  private static final double SEED_Y = -162;
+  private static final double SEED_WIDTH = 236;
   private final StringBuilder seed = new StringBuilder();
   private final Label seedText;
 
   public BagSelectStage() {
     super();
     boneyard.game.Music.play(boneyard.game.Music.TITLE);
-    this.add(new Label(I18n.t("bags.title"), 0, 162, Style.TEXT_BIG, Style.BRASS_LIGHT).withShadow());
+    this.add(new Label(I18n.t("bags.title"), 0, 156, Style.TEXT_BIG, Style.BRASS_LIGHT).withShadow());
     BagType[] bags = BagType.values();
     for (int i = 0; i < bags.length; i++) {
       this.drawBag(bags[i], (i - 2) * 124);
     }
-    this.add(new UiButton(I18n.t("button.back"), -226, -166, 100, 20, "button_blue", () -> this.go(TitleStage::new)));
+    this.add(new UiButton(I18n.t("button.back"), -236, SEED_Y, 100, 22, "button_blue", () -> this.go(TitleStage::new)));
     // the seed: type anywhere on this screen, Ctrl+V pastes
-    this.add(new Label(I18n.t("bags.seed"), -60, -166, Style.TEXT, Style.MUTED, TextAlign.RIGHT, 0));
-    this.add(new Panel("panel_dark", 46, -166, 200, 20));
-    this.seedText = new Label("", 46, -166, Style.TEXT, Style.BONE);
+    this.add(new Label(I18n.t("bags.seed"), SEED_X - SEED_WIDTH / 2 - 12, SEED_Y, Style.TEXT, Style.MUTED,
+        TextAlign.RIGHT, 0));
+    this.add(new Panel("panel_dark", SEED_X, SEED_Y, SEED_WIDTH, 22));
+    this.seedText = new Label("", SEED_X, SEED_Y, Style.TEXT, Style.BONE);
     this.add(this.seedText);
-    this.add(new UiButton(I18n.t("bags.seed.paste"), 196, -166, 84, 20, "button_blue", () -> {
+    this.add(new UiButton(I18n.t("bags.seed.paste"), 224, SEED_Y, 96, 22, "button_blue", () -> {
       this.seed.setLength(0);
       this.type(Clipboard.paste().trim());
     }));
@@ -58,8 +63,17 @@ public class BagSelectStage extends BaseStage {
   }
 
   private void showSeed() {
-    this.seedText.showText(this.seed.length() == 0 ? I18n.t("bags.seed.random") : this.seed + "_");
-    this.seedText.setTextColor(this.seed.length() == 0 ? Style.MUTED : Style.BONE);
+    boolean empty = this.seed.isEmpty();
+    String shown = empty ? I18n.t("bags.seed.random") : this.seed + "_";
+    if (!empty && TextWrap.width(shown) > SEED_WIDTH - 20) {
+      // Keep the cursor visible while the complete seed remains in the input buffer.
+      int start = 0;
+      do {
+        shown = "…" + this.seed.substring(++start) + "_";
+      } while (TextWrap.width(shown) > SEED_WIDTH - 20);
+    }
+    this.seedText.showText(shown);
+    this.seedText.setTextColor(empty ? Style.MUTED : Style.BONE);
   }
 
   @Override
@@ -70,12 +84,12 @@ public class BagSelectStage extends BaseStage {
       this.tooltip.requestIn((i - 2) * 124, 80, 118, 80, I18n.t("bag." + bags[i].id() + ".name"),
           I18n.t("bag." + bags[i].id() + ".lore"));
     }
-    this.tooltip.requestIn(46, -166, 200, 20, I18n.t("bags.seed"), I18n.t("bags.seed.tip"));
+    this.tooltip.requestIn(SEED_X, SEED_Y, SEED_WIDTH, 22, I18n.t("bags.seed"), I18n.t("bags.seed.tip"));
   }
 
   private void drawBag(BagType bag, double x) {
     boolean unlocked = Session.profile.isUnlocked(bag);
-    this.add(new Panel("card", x, -8, 118, 290));
+    this.add(new Panel("card", x, -7, 116, 280));
     for (int k = 0; k < 3; k++) {
       Sprite stone = new Sprite();
       int[][] faces = {{1, 3}, {5, 6}, {2, 4}};
@@ -90,8 +104,8 @@ public class BagSelectStage extends BaseStage {
     }
     this.add(new Label(I18n.t("bag." + bag.id() + ".name"), x, 52, Style.TEXT, unlocked ? Style.BONE : Style.MUTED));
     this.add(new Label(unlocked ? I18n.t("bag." + bag.id() + ".desc")
-        : I18n.t("bags.locked", Profile.unlockHall(bag)), x, 30, Style.TEXT, Style.MUTED, TextAlign.CENTER, 108));
-    UiButton pick = new UiButton(I18n.t("bags.pick"), x, -132, 100, 22, "button_green", () -> {
+        : I18n.t("bags.locked", Profile.unlockHall(bag)), x, 30, Style.TEXT, Style.MUTED, TextAlign.CENTER, 96));
+    UiButton pick = new UiButton(I18n.t("bags.pick"), x, -126, 96, 22, "button_green", () -> {
       long seed = this.seed.toString().isBlank() ? SeedCode.random() : SeedCode.parse(this.seed.toString());
       RunState run = RunState.start(bag, seed);
       Session.run = run;

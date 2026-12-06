@@ -1,6 +1,5 @@
 package boneyard.core.rules;
 
-import boneyard.core.model.Cell;
 import boneyard.core.model.Dir;
 import boneyard.core.model.Grid;
 import boneyard.core.model.Inlay;
@@ -27,32 +26,23 @@ public final class LegalMoves {
 
   public static List<Placement> forStone(Grid grid, Stone stone, JoinRules rules) {
     List<Placement> result = new ArrayList<>();
-    int[][] orientations = orientations(stone);
+    boolean canFlip = stone.top() != stone.bottom() || stone.ghostTop() != stone.ghostBottom();
     if (grid.isEmpty()) {
       for (Pos first : grid.positions()) {
         for (Dir d : Dir.values()) {
           Pos second = first.step(d);
-          for (int[] o : orientations) {
-            if (fits(grid, stone, first, second, o)) {
-              result.add(new Placement(stone, null, first, second, o[0], o[1], JoinKind.SET));
-            }
+          addPlacement(result, grid, stone, null, first, second, true, rules);
+          if (canFlip) {
+            addPlacement(result, grid, stone, null, first, second, false, rules);
           }
         }
       }
       return result;
     }
     for (OpenEnd end : grid.ends()) {
-      for (int[] o : orientations) {
-        JoinKind join = join(end.value(), o[0], stone, rules);
-        for (Dir d1 : Dir.values()) {
-          Pos first = end.pos().step(d1);
-          for (Dir d2 : Dir.values()) {
-            Pos second = first.step(d2);
-            if (!second.equals(end.pos()) && fits(grid, stone, first, second, o)) {
-              result.add(new Placement(stone, end, first, second, o[0], o[1], join));
-            }
-          }
-        }
+      addAttachedPlacements(result, grid, stone, end, true, rules);
+      if (canFlip) {
+        addAttachedPlacements(result, grid, stone, end, false, rules);
       }
     }
     return result;
@@ -77,32 +67,79 @@ public final class LegalMoves {
     return JoinKind.BROKEN;
   }
 
-  /**
-   * @return every way the stone can lie, as {first half, second half}: both ends first, and with
-   *     ghost pips every number each half may count
-   */
-  public static int[][] orientations(Stone stone) {
-    java.util.LinkedHashSet<List<Integer>> seen = new java.util.LinkedHashSet<>();
-    for (int t : stone.topValues()) {
-      for (int b : stone.bottomValues()) {
-        seen.add(List.of(t, b));
-        seen.add(List.of(b, t));
+  private static void addAttachedPlacements(List<Placement> result, Grid grid, Stone stone, OpenEnd end,
+      boolean firstIsTop, JoinRules rules) {
+    for (Dir d1 : Dir.values()) {
+      Pos first = end.pos().step(d1);
+      if (!grid.isFree(first)) {
+        continue;
+      }
+      for (Dir d2 : Dir.values()) {
+        addPlacement(result, grid, stone, end, first, first.step(d2), firstIsTop, rules);
       }
     }
-    int[][] result = new int[seen.size()][];
-    int i = 0;
-    for (List<Integer> o : seen) {
-      result[i++] = new int[] {o.get(0), o.get(1)};
+  }
+
+  private static void addPlacement(List<Placement> result, Grid grid, Stone stone, OpenEnd end, Pos first,
+      Pos second, boolean firstIsTop, JoinRules rules) {
+    if (!grid.isFree(first) || !grid.isFree(second)) {
+      return;
     }
-    return result;
+    int firstPips = firstIsTop ? stone.top() : stone.bottom();
+    int secondPips = firstIsTop ? stone.bottom() : stone.top();
+    int firstGhosts = firstIsTop ? stone.ghostTop() : stone.ghostBottom();
+    int secondGhosts = firstIsTop ? stone.ghostBottom() : stone.ghostTop();
+    Placement best = null;
+    int fewestPips = Integer.MAX_VALUE;
+    for (int a = firstPips; a <= firstPips + firstGhosts; a++) {
+      for (int b = secondPips; b <= secondPips + secondGhosts; b++) {
+        if (!accepts(grid, stone, first, second, a, b)) {
+          continue;
+        }
+        int endValue = end == null ? 0 : matchingEndValue(grid, end, a, rules);
+        JoinKind kind = end == null ? JoinKind.SET : join(endValue, a, stone, rules);
+        int pips = a + b + endValue;
+        // Prefer a natural joint and use the fewest pips needed for that joint and the cells.
+        if (best == null || kind.compareTo(best.join()) < 0 || kind == best.join() && pips < fewestPips) {
+          best = new Placement(stone, end, first, second, a, b, kind, firstIsTop, endValue);
+          fewestPips = pips;
+        }
+        // Increasing this free half cannot change the joint, so use its first allowed value.
+        break;
+      }
+    }
+    if (best != null) {
+      result.add(best);
+    }
   }
 
-  private static boolean fits(Grid grid, Stone stone, Pos first, Pos second, int[] values) {
-    return grid.isFree(first) && grid.isFree(second) && accepts(grid.cell(first), stone, values)
-        && accepts(grid.cell(second), stone, values);
+  private static int matchingEndValue(Grid grid, OpenEnd end, int value, JoinRules rules) {
+    if (rules.identical() && canCount(grid, end, value)) {
+      return value;
+    }
+    int complement = 7 - value;
+    if (rules.seven() && canCount(grid, end, complement)) {
+      return complement;
+    }
+    return end.value();
   }
 
-  private static boolean accepts(Cell cell, Stone stone, int[] values) {
-    return stone.inlay() == Inlay.IRON || cell.restriction().accepts(values[0], values[1]);
+  private static boolean canCount(Grid grid, OpenEnd end, int requested) {
+    if (requested == end.value()) {
+      return true;
+    }
+    if (requested < end.value() || requested > end.maxValue()) {
+      return false;
+    }
+    var owner = end.owner();
+    boolean first = end.pos().equals(owner.first());
+    int a = first ? requested : owner.valueAt(owner.first());
+    int b = first ? owner.valueAt(owner.second()) : requested;
+    return accepts(grid, owner.stone(), owner.first(), owner.second(), a, b);
+  }
+
+  private static boolean accepts(Grid grid, Stone stone, Pos first, Pos second, int a, int b) {
+    return stone.inlay() == Inlay.IRON
+        || grid.cell(first).restriction().accepts(a, b) && grid.cell(second).restriction().accepts(a, b);
   }
 }

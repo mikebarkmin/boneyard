@@ -25,7 +25,7 @@ public final class HandView {
    * the buttons): more stones move closer together, down to {@link #MIN_SPACING}; past that the
    * hand scrolls, {@link #SCROLL_VISIBLE} stones at a time between two arrows.
    */
-  private static final double MAX_WIDTH = 352;
+  private static final double MAX_WIDTH = 342;
   private static final double MIN_SPACING = 37;
   private static final int SCROLL_VISIBLE = 9;
   private static final double ARROW_ROOM = 20;

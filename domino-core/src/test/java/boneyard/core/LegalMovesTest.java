@@ -104,9 +104,10 @@ class LegalMovesTest {
     stone.addGhostPip();
     assertEquals(java.util.List.of(3, 4), java.util.Arrays.stream(stone.topValues()).boxed().toList());
     assertEquals(java.util.List.of(5, 6), java.util.Arrays.stream(stone.bottomValues()).boxed().toList());
-    // as 3 or 4 against 5 or 6, both ways round: 8 ways to lie, 4|4 not among them
-    int[][] ways = boneyard.core.rules.LegalMoves.orientations(stone);
-    assertEquals(8, ways.length);
+    Grid grid = Grid.fromTemplate("..");
+    var moves = LegalMoves.forStone(grid, stone, JoinRules.CLASSIC);
+    assertEquals(4, moves.size()); // two cells to start from and two physical orientations
+    assertTrue(moves.stream().allMatch(p -> p.firstValue() + p.secondValue() == 8));
   }
 
   @Test
@@ -119,6 +120,66 @@ class LegalMovesTest {
     stone.addGhostPip();
     assertTrue(LegalMoves.forStone(grid, stone, rules).stream()
         .anyMatch(p -> p.join() == JoinKind.MATCH && p.firstValue() == 4));
+  }
+
+  @Test
+  void aGhostEndResolvesWhenAnotherStoneJoinsAndResetsOnUndo() {
+    Grid grid = Grid.fromTemplate("....");
+    Stone ghost = new Stone(1, 1, 3);
+    ghost.addGhostPip();
+    Placement set = LegalMoves.forStone(grid, ghost, JoinRules.CLASSIC).get(0);
+    var placed = grid.place(set, 1);
+    grid.commit();
+    assertEquals(3, placed.valueAt(set.second()));
+
+    Placement join = matching(grid, new Stone(2, 4, 6));
+    assertEquals(4, join.endValue());
+    grid.place(join, 2);
+    assertEquals(4, placed.valueAt(set.second()));
+    assertEquals(List.of(1, 6), grid.endValues());
+
+    grid.undo();
+    assertEquals(3, placed.valueAt(set.second()));
+    assertEquals(List.of(1, 3), grid.endValues());
+  }
+
+  @Test
+  void ghostPipsCanResolveOnBothSidesOfASevenJoint() {
+    Grid grid = Grid.fromTemplate("....");
+    Stone ghost = new Stone(1, 1, 2);
+    ghost.addGhostPip();
+    grid.place(LegalMoves.forStone(grid, ghost, JoinRules.CLASSIC).get(0), 1);
+
+    Stone incoming = new Stone(2, 3, 5);
+    incoming.addGhostPip();
+    var moves = LegalMoves.forStone(grid, incoming, new JoinRules(false, true));
+    var joint = moves.stream().filter(p -> p.firstIsTop()).findFirst().orElseThrow();
+    assertEquals(JoinKind.SEVEN, joint.join());
+    assertEquals(3, joint.endValue());
+    assertEquals(4, joint.firstValue());
+    assertEquals(5, joint.secondValue());
+    assertEquals(1, moves.stream().filter(p -> p.firstIsTop()).count());
+  }
+
+  @Test
+  void aGhostEndStillRespectsTheRestrictionUnderItsStone() {
+    Grid grid = Grid.fromTemplate("dd..");
+    Stone ghost = new Stone(1, 2, 2);
+    ghost.addGhostPip();
+    grid.place(LegalMoves.forStone(grid, ghost, JoinRules.CLASSIC).get(0), 1);
+    var moves = LegalMoves.forStone(grid, new Stone(2, 3, 5), JoinRules.CLASSIC);
+    assertFalse(moves.isEmpty());
+    assertTrue(moves.stream().allMatch(p -> p.join() == JoinKind.BROKEN));
+  }
+
+  @Test
+  void ghostPipsAutomaticallySatisfyACellRestriction() {
+    Grid grid = Grid.fromTemplate("dd");
+    Stone ghost = new Stone(1, 1, 2);
+    ghost.addGhostPip();
+    var moves = LegalMoves.forStone(grid, ghost, JoinRules.CLASSIC);
+    assertEquals(4, moves.size());
+    assertTrue(moves.stream().allMatch(p -> p.firstValue() == 2 && p.secondValue() == 2));
   }
 
   @Test

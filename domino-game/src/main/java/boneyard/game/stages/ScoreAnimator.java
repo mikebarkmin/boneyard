@@ -153,8 +153,8 @@ final class ScoreAnimator {
     this.fx.shockwave(TableStage.GRID_X, TableStage.GRID_Y);
     this.fx.flash(0.8);
     this.fx.shake(14);
-    this.fx.sparks(TableStage.LEFT_X, -34, Style.BRASS_LIGHT, 50);
-    this.fx.sparks(TableStage.LEFT_X, -34, Style.SOULS, 30);
+    this.fx.sparks(TableStage.LEFT_X, TableStage.SCORE_Y, Style.BRASS_LIGHT, 50);
+    this.fx.sparks(TableStage.LEFT_X, TableStage.SCORE_Y, Style.SOULS, 30);
     this.stage.playSound(Sfx.CROSSED, 100);
   }
 
@@ -178,7 +178,7 @@ final class ScoreAnimator {
     double y = TableStage.GRID_Y;
     boolean huge = this.result.total() >= this.need;
     double hold = 0.25 / Session.settings.animationSpeed;
-    this.stage.add(new TotalBurst(Style.number(this.result.total()), huge, x, y, TableStage.LEFT_X, -34, hold));
+    this.stage.add(new TotalBurst(Style.number(this.result.total()), huge, x, y, TableStage.LEFT_X, TableStage.SCORE_Y, hold));
     if (huge) {
       this.stage.playSound(Sfx.TOTAL_BIG, 100);
       this.fx.shockwave(x, y);
@@ -293,7 +293,7 @@ final class ScoreAnimator {
       return new double[] {TableStage.GRID_X + ((this.ticks % 3) - 1) * 70, TableStage.GRID_Y + 50};
     }
     if (source.startsWith("boss.")) {
-      return new double[] {TableStage.LEFT_X, 100};
+      return new double[] {TableStage.LEFT_X, TableStage.TABLE_ICON_Y};
     }
     Pos p = step.at();
     if (p != null) {

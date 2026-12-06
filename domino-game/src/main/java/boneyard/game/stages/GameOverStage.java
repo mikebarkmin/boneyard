@@ -27,11 +27,11 @@ public class GameOverStage extends BaseStage {
     this.won = won;
     Session.run = null;
     boolean endlessOver = !won && run.isEndless();
-    this.add(new Panel(0, 0, 420, 320));
+    this.add(new Panel(0, 0, 456, 320));
     String key = won ? "over.won" : endlessOver ? "over.endless" : "over.lost";
     this.add(new Label(I18n.t(key), 0, 132, Style.TEXT_BIG, won || endlessOver ? Style.BRASS_LIGHT : Style.BAD));
     this.add(new Label(I18n.t(key + ".text", run.hall()), 0, 108, Style.TEXT, Style.BONE,
-        TextAlign.CENTER, 300));
+        TextAlign.CENTER, 408));
     RunStats stats = run.stats();
     String[][] rows = {
         {I18n.t("over.hall"), run.isEndless() ? Integer.toString(run.hall()) : run.hall() + " / " + RunState.HALLS},
@@ -44,10 +44,10 @@ public class GameOverStage extends BaseStage {
         {I18n.t("over.seed"), boneyard.core.run.SeedCode.format(run.seed())}};
     double y = 70;
     // the seed can be copied and shared: the same code gives the same run
-    this.add(new boneyard.game.ui.UiButton(I18n.t("seed.copy.short"), 194, 70 - 20 * (rows.length - 1), 70, 18,
+    this.add(new UiButton(I18n.t("seed.copy.short"), 174, 70 - 20 * (rows.length - 1), 76, 22,
         "button_blue", () -> boneyard.game.Clipboard.copy(boneyard.core.run.SeedCode.format(run.seed()))));
     for (String[] row : rows) {
-      this.add(new Label(row[0], -130, y, Style.TEXT, Style.MUTED, TextAlign.LEFT, 0));
+      this.add(new Label(row[0], -158, y, Style.TEXT, Style.MUTED, TextAlign.LEFT, 0));
       this.add(new Label(row[1], 130, y, Style.TEXT, Style.BONE, TextAlign.RIGHT, 0));
       y -= 20;
     }

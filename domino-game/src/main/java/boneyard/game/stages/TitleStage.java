@@ -16,7 +16,7 @@ import org.openpatch.scratch.Window;
 public class TitleStage extends BaseStage {
 
   private static final String[] THEMES = {"bone", "ebony", "gilded", "marrow", "ghost"};
-  private final Label debugLabel = new Label("", -314, -170, Style.TEXT, Style.MUTED, TextAlign.LEFT, 0);
+  private final Label debugLabel = new Label("", -304, -160, Style.TEXT, Style.MUTED, TextAlign.LEFT, 0);
 
   public TitleStage() {
     super();
@@ -44,8 +44,8 @@ public class TitleStage extends BaseStage {
         () -> this.go(() -> new SettingsStage(TitleStage::new))));
     this.add(new UiButton(I18n.t("title.quit"), 0, -88, 160, 22, () -> Window.getInstance().exit()));
     this.add(new Label(I18n.t("title.records", Session.profile.bestHall, Style.number(Session.profile.bestPlay),
-        Session.profile.runsWon), 0, -104, Style.TEXT, Style.MUTED).withShadow());
-    this.add(new Label(I18n.t("title.credits"), 0, -168, Style.TEXT, Style.MUTED).withShadow());
+        Session.profile.runsWon), 0, -117, Style.TEXT, Style.MUTED).withShadow());
+    this.add(new Label(I18n.t("title.credits"), 0, -158, Style.TEXT, Style.MUTED).withShadow());
     this.add(this.debugLabel);
     this.debugLabel.showText(Session.debug ? "debug" : "");
   }

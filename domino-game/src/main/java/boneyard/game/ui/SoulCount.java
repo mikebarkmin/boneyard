@@ -38,6 +38,12 @@ public class SoulCount extends Sprite {
     return this;
   }
 
+  /** Sets the space available for the amount and its icon. */
+  public SoulCount fitWidth(double width) {
+    this.label.fitWidth(width - (ICON_W + GAP) * this.scale);
+    return this;
+  }
+
   public SoulCount onLayer(Layer layer) {
     this.setLayer(layer);
     this.label.onLayer(layer);
@@ -46,14 +52,16 @@ public class SoulCount extends Sprite {
 
   public void setValue(long souls) {
     String text = this.prefix + souls;
-    double textW = TextWrap.width(text) * this.scale;
-    double total = ICON_W * this.scale + GAP * this.scale + textW;
+    this.label.showText(text);
+    double scale = Math.round(this.label.getTextSize() / Style.TEXT);
+    this.setSize(scale * 100);
+    double textW = TextWrap.width(text) * scale;
+    double total = (ICON_W + GAP) * scale + textW;
     double left = Math.round(this.cx - total / 2);
     double y = this.label.getY();
-    this.label.showText(text);
     this.label.setPosition(left, y);
     // the icon after the number, its centre on whole pixels (it is 10 x 12, even)
-    this.setPosition(left + textW + GAP * this.scale + ICON_W * this.scale / 2, Math.round(y - this.scale));
+    this.setPosition(left + textW + (GAP + ICON_W / 2) * scale, Math.round(y - scale));
   }
 
   @Override

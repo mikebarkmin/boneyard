@@ -37,12 +37,12 @@ import org.openpatch.scratch.TextAlign;
  */
 public class ShopStage extends BaseStage {
 
-  private static final double CARD_W = 100;
-  private static final double CARD_H = 128;
+  private static final double CARD_W = 122;
+  private static final double CARD_H = 130;
   /** Ossa's counter: two charms and the goods on top, the enchantment and the flash sheet below. */
-  private static final double[][] CARD_SPOTS = {{-186, 46}, {-78, 46}, {30, 46}, {-186, -92}, {-78, -92}};
+  private static final double[][] CARD_SPOTS = {{-242, 34}, {-111, 34}, {20, 34}, {-242, -102}, {-111, -102}};
   /** The sixth spot: her flash book, to reroll the counter. */
-  private static final double[] REROLL_SPOT = {30, -92};
+  private static final double[] REROLL_SPOT = {20, -102};
   private static final int GREETINGS = 7;
 
   private final RunState run;
@@ -65,34 +65,34 @@ public class ShopStage extends BaseStage {
     // the bone artist herself: portrait, name and a greeting (a different one each visit)
     Sprite portrait = new Sprite();
     portrait.addCostume("artist", Assets.portrait("bone_artist"));
-    portrait.setPosition(-282, 146);
+    portrait.setPosition(-279, 142);
     portrait.disableHitbox();
     this.add(portrait);
-    this.add(new Label(I18n.t("shop.title"), -242, 166, Style.TEXT_BIG, Style.BRASS_LIGHT, TextAlign.LEFT, 0)
+    this.add(new Label(I18n.t("shop.title"), -238, 154, Style.TEXT_BIG, Style.BRASS_LIGHT, TextAlign.LEFT, 0)
         .withShadow());
     String greeting = I18n.t("shop.greet." + new java.util.Random().nextInt(GREETINGS));
-    this.add(new Label("\"" + greeting + "\"", -242, 143, Style.TEXT, Style.BONE, TextAlign.LEFT, 0)
+    this.add(new Label("\"" + greeting + "\"", -238, 130, Style.TEXT, Style.BONE, TextAlign.LEFT, 0)
         .withShadow());
-    this.add(new Label(I18n.t("shop.next", run.hall(), I18n.t("table.kind." + nextKind())), -242, 125, Style.TEXT,
+    this.add(new Label(I18n.t("shop.next", run.hall(), I18n.t("table.kind." + nextKind())), -238, 112, Style.TEXT,
         Style.MUTED, TextAlign.LEFT, 0).withShadow());
 
-    double rx = 238;
-    this.add(new Panel(rx, 0, 156, 356));
-    this.souls = new SoulCount(rx, 158, Style.TEXT_BIG);
+    double rx = 230;
+    this.add(new Panel(rx, 0, 168, 344));
+    this.souls = new SoulCount(rx, 148, Style.TEXT_BIG).fitWidth(148);
     this.add(this.souls);
-    this.add(new Label(I18n.t("table.rules"), rx, 130, Style.TEXT, Style.BRASS_LIGHT));
+    this.add(new Label(I18n.t("table.rules"), rx, 119, Style.TEXT, Style.BRASS_LIGHT));
     for (int i = 0; i < RunState.RULE_SLOTS; i++) {
       final int index = i;
       double sx = i < 3 ? rx - 38 + i * 38 : rx - 19 + (i - 3) * 38;
-      IconSlot slot = new IconSlot(this.tooltip, sx, i < 3 ? 100 : 62);
+      IconSlot slot = new IconSlot(this.tooltip, sx, i < 3 ? 89 : 53);
       slot.setAction(() -> this.sell(index));
       this.ruleSlots.add(slot);
       this.add(slot);
     }
-    this.add(new Label(I18n.t("shop.sellhint"), rx, 36, Style.TEXT, Style.MUTED));
-    this.add(new Label(I18n.t("table.tools"), rx, 2, Style.TEXT, Style.BRASS_LIGHT));
+    this.add(new Label(I18n.t("shop.sellhint"), rx, 24, Style.TEXT, Style.MUTED));
+    this.add(new Label(I18n.t("table.tools"), rx, -3, Style.TEXT, Style.BRASS_LIGHT));
     for (int i = 0; i < RunState.TOOL_SLOTS; i++) {
-      IconSlot slot = new IconSlot(this.tooltip, rx - 19 + i * 38, -28);
+      IconSlot slot = new IconSlot(this.tooltip, rx - 19 + i * 38, -30);
       this.toolSlots.add(slot);
       this.add(slot);
     }
@@ -100,17 +100,18 @@ public class ShopStage extends BaseStage {
     double kx = REROLL_SPOT[0];
     double ky = REROLL_SPOT[1];
     this.add(new Panel("card", kx, ky, CARD_W, CARD_H));
-    this.add(new Label(I18n.t("shop.reroll.kind"), kx, ky + 54, Style.TEXT, Style.MUTED));
-    this.add(new Label(I18n.t("shop.reroll.text"), kx, ky + 6, Style.TEXT, Style.BONE, TextAlign.CENTER, CARD_W - 12));
-    this.reroll = new UiButton("", kx, ky - 52, 84, 20, "button_blue", this::reroll);
+    this.add(new Label(I18n.t("shop.reroll.kind"), kx, ky + 49, Style.TEXT, Style.MUTED));
+    this.add(new Label(I18n.t("shop.reroll.text"), kx, ky + 6, Style.TEXT, Style.BONE, TextAlign.CENTER, CARD_W - 20));
+    this.reroll = new UiButton("", kx, ky - 48, 104, 22, "button_blue", this::reroll);
     this.reroll.withTooltip(this.tooltip, I18n.t("shop.reroll"), I18n.t("shop.reroll.tip"));
-    this.remove = new UiButton("", rx, -64, 144, 20, "button_blue", this::openRemove);
+    this.remove = new UiButton("", rx, -65, 158, 22, "button_blue", this::openRemove);
     this.remove.withTooltip(this.tooltip, I18n.t("shop.remove.title"), I18n.t("shop.remove.tip"));
     this.add(this.reroll);
     this.add(this.remove);
-    this.add(new UiButton(I18n.t("button.bag"), rx, -88, 144, 20, "button_blue", () ->
-        BagOverlay.show(this, this.openOverlay(400, 320), run, null, null, this::closeOverlay)));
-    this.add(new UiButton(I18n.t("shop.leave"), rx, -150, 144, 30, "button_green", this::leave));
+    this.add(new UiButton(I18n.t("button.bag"), rx, -91, 152, 22, "button_blue", () ->
+        BagOverlay.show(this, this.openOverlay(BagOverlay.WIDTH, BagOverlay.HEIGHT), run, null, null,
+            this::closeOverlay)));
+    this.add(new UiButton(I18n.t("shop.leave"), rx, -146, 152, 28, "button_green", this::leave));
     this.refresh();
   }
 
@@ -150,7 +151,7 @@ public class ShopStage extends BaseStage {
       Sfx.play(this, Sfx.DENY, 60);
       return;
     }
-    BagOverlay.show(this, this.openOverlay(400, 320), this.run, null, stone -> {
+    BagOverlay.show(this, this.openOverlay(BagOverlay.WIDTH, BagOverlay.HEIGHT), this.run, null, stone -> {
       this.shop.removeStone(stone);
       Sfx.play(this, Sfx.WALL, 90);
       this.closeOverlay();
@@ -181,7 +182,7 @@ public class ShopStage extends BaseStage {
       return;
     }
     String title = I18n.t("bag.pick.enchant", Names.inlay(item.inlay()));
-    BagOverlay.show(this, this.openOverlay(400, 320), this.run, null, title, stone -> {
+    BagOverlay.show(this, this.openOverlay(BagOverlay.WIDTH, BagOverlay.HEIGHT), this.run, null, title, stone -> {
       if (this.shop.enchant(item, stone)) {
         this.closeOverlay();
         this.bought(x, y);
@@ -263,7 +264,7 @@ public class ShopStage extends BaseStage {
         this.drawCard(spots.get(i), CARD_SPOTS[i][0], CARD_SPOTS[i][1]);
         int spot = i;
         boolean held = this.shop.isHeld(i);
-        this.sprite(new LockToggle(this.tooltip, CARD_SPOTS[i][0] + 38, CARD_SPOTS[i][1] + 40, held,
+        this.sprite(new LockToggle(this.tooltip, CARD_SPOTS[i][0] + 45, CARD_SPOTS[i][1] + 28, held,
             I18n.t(held ? "shop.hold.on" : "shop.hold.off"), I18n.t("shop.hold.tip"), () -> {
               this.shop.toggleHold(spot);
               Sfx.play(this, Sfx.PICK, 60);
@@ -308,7 +309,7 @@ public class ShopStage extends BaseStage {
         name = Names.stoneTitle(s.stone());
         desc = Names.stoneBody(s.stone());
         StoneSprite sprite = new StoneSprite(s.stone(), this.run.bagType().theme);
-        sprite.jumpTo(x, y + 18);
+        sprite.jumpTo(x, y + 23);
         sprite.disableHitbox();
         this.sprite(sprite);
       }
@@ -328,7 +329,7 @@ public class ShopStage extends BaseStage {
         Stone sample = new Stone(-1, 3, 5);
         sample.setInlay(e.inlay());
         StoneSprite sprite = new StoneSprite(sample, this.run.bagType().theme);
-        sprite.jumpTo(x, y + 18);
+        sprite.jumpTo(x, y + 23);
         sprite.disableHitbox();
         this.sprite(sprite);
       }
@@ -339,9 +340,9 @@ public class ShopStage extends BaseStage {
         this.icon(Assets.cell(c.cell()), x, y + 22);
       }
     }
-    this.text(new Label(kind, x, y + 54, Style.TEXT, Style.MUTED));
-    this.text(new Label(name, x, y - 14, Style.TEXT, Style.BONE, TextAlign.CENTER, CARD_W - 8));
-    UiButton buy = new UiButton("", x, y - 52, 84, 20, "button_green",
+    this.text(new Label(kind, x, y + 49, Style.TEXT, Style.MUTED));
+    this.text(new Label(name, x, y - 6, Style.TEXT, Style.BONE, TextAlign.CENTER, CARD_W - 20));
+    UiButton buy = new UiButton("", x, y - 48, 104, 22, "button_green",
         () -> this.buy(item, x, y));
     buy.setPrice(I18n.t(item instanceof ShopItem.EnchantItem ? "shop.enchant.buy" : "shop.buy"), item.price());
     buy.setEnabled(this.shop.canBuy(item));

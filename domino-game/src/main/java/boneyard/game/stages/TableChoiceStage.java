@@ -42,8 +42,8 @@ public class TableChoiceStage extends BaseStage {
       this.background.setStyle(BoardStyle.of(run.currentBoss()));
     }
     this.add(new Label(run.isEndless() ? I18n.t("choice.title.endless", run.hall())
-        : I18n.t("choice.title", run.hall(), RunState.HALLS), 0, 164, Style.TEXT_BIG, Style.BRASS_LIGHT).withShadow());
-    this.add(new Label(I18n.t(boss ? "choice.boss" : "choice.pick"), 0, 140, Style.TEXT, Style.BONE).withShadow());
+        : I18n.t("choice.title", run.hall(), RunState.HALLS), 0, 156, Style.TEXT_BIG, Style.BRASS_LIGHT).withShadow());
+    this.add(new Label(I18n.t(boss ? "choice.boss" : "choice.pick"), 0, 130, Style.TEXT, Style.BONE).withShadow());
     this.drawProgress();
 
     List<TableOffer> offers = run.offers();
@@ -54,18 +54,19 @@ public class TableChoiceStage extends BaseStage {
       this.drawOffer(offers.get(1), 108);
     }
     // the left side: souls and bag; the right side: this hall's boss
-    SoulCount souls = new SoulCount(-268, 40, Style.TEXT_BIG);
+    SoulCount souls = new SoulCount(-267, 40, Style.TEXT_BIG).fitWidth(88);
     souls.setValue(run.souls());
     this.add(souls);
-    this.add(new Label(I18n.t("choice.bag", run.bag().size()), -268, 14, Style.TEXT, Style.MUTED).withShadow());
+    this.add(new Label(I18n.t("choice.bag", run.bag().size()), -267, 14, Style.TEXT, Style.MUTED).withShadow());
     if (!boss) {
       Boss next = run.currentBoss();
-      this.add(new Label(I18n.t("choice.upcoming"), 268, 84, Style.TEXT, Style.MUTED).withShadow());
-      IconSlot portrait = new IconSlot(this.tooltip, 268, 40);
+      this.add(new Label(I18n.t("choice.upcoming"), 267, 84, Style.TEXT, Style.MUTED).withShadow());
+      IconSlot portrait = new IconSlot(this.tooltip, 267, 40);
       portrait.setIcon(Assets.boss(next.id()));
+      portrait.setSize(50);
       portrait.setInfo(Names.boss(next), Names.bossDesc(next));
       this.add(portrait);
-      this.add(new Label(Names.boss(next), 268, -4, Style.TEXT, Style.BAD, TextAlign.CENTER, 100).withShadow());
+      this.add(new Label(Names.boss(next), 267, -4, Style.TEXT, Style.BAD, TextAlign.CENTER, 86).withShadow());
     }
   }
 
@@ -80,7 +81,7 @@ public class TableChoiceStage extends BaseStage {
         double x = Math.round((h - offset - 4.5) * 44 + (k - 1) * 10);
         Sprite dot = new Sprite();
         dot.addCostume("dot", Assets.ui("white"));
-        dot.setPosition(x, 118);
+        dot.setPosition(x, 110);
         boolean done = h < this.run.hall() || h == this.run.hall() && k < this.run.step().ordinal();
         boolean now = h == this.run.hall() && k == this.run.step().ordinal();
         dot.setSize(now || k == 2 ? 200 : 100);
@@ -94,34 +95,34 @@ public class TableChoiceStage extends BaseStage {
 
   private void drawOffer(TableOffer offer, double x) {
     double y = CARD_Y;
-    this.add(new Panel("card", x, y, 204, 252));
     Boss boss = offer.boss();
+    double width = boss == null ? 204 : 394;
+    this.add(new Panel("card", x, y, width, 244));
     String title = boss != null ? Names.boss(boss) : I18n.t("table.kind." + offer.kind().name());
-    this.add(new Label(title, x, y + 108, Style.TEXT, boss != null ? Style.BAD : Style.BRASS_LIGHT));
+    this.add(new Label(title, x, y + 104, Style.TEXT, boss != null ? Style.BAD : Style.BRASS_LIGHT));
     String desc;
     if (boss != null) {
       IconSlot portrait = new IconSlot(this.tooltip, x, y + 60);
       portrait.setIcon(Assets.boss(boss.id()));
+      portrait.setSize(50);
       this.add(portrait);
       desc = Names.bossDesc(boss);
     } else {
       TableModifier m = offer.modifier();
-      this.add(new Label(m == TableModifier.PLAIN ? I18n.t("mod.plain.name") : Names.modifier(m), x, y + 88,
+      this.add(new Label(m == TableModifier.PLAIN ? I18n.t("mod.plain.name") : Names.modifier(m), x, y + 84,
           Style.TEXT, Style.BONE));
       desc = m == TableModifier.PLAIN ? I18n.t("table.plain") : Names.modifierDesc(m);
-      this.drawMap(offer, x, y + 50);
+      this.drawMap(offer, x, y + 48);
     }
-    this.add(new Label(desc, x, y + 10, Style.TEXT, Style.MUTED, TextAlign.CENTER, 192));
-    this.add(new Label(I18n.t("table.target"), x - 50, y - 66, Style.TEXT, Style.MUTED));
-    // endless score lines get long: then the smaller font, so they stay on the card
-    boolean longLines = this.run.offers().stream().anyMatch(o -> Style.number(o.target()).length() > 7);
-    this.add(new Label(Style.number(offer.target()), x - 50, y - 86, longLines ? Style.TEXT : Style.TEXT_BIG,
-        Style.BRASS));
-    this.add(new Label(I18n.t("choice.reward"), x + 50, y - 66, Style.TEXT, Style.MUTED));
-    SoulCount reward = new SoulCount(x + 50, y - 86, Style.TEXT_BIG).withPrefix("+");
+    this.add(new Label(desc, x, y + 19, Style.TEXT, Style.MUTED, TextAlign.CENTER, width - 24));
+    this.add(new Label(I18n.t("table.target"), x - 50, y - 56, Style.TEXT, Style.MUTED));
+    this.add(new Label(Style.number(offer.target()), x - 50, y - 79, Style.TEXT_BIG, Style.BRASS)
+        .fitWidth(88));
+    this.add(new Label(I18n.t("choice.reward"), x + 50, y - 56, Style.TEXT, Style.MUTED));
+    SoulCount reward = new SoulCount(x + 50, y - 79, Style.TEXT_BIG).withPrefix("+").fitWidth(88);
     reward.setValue(offer.reward());
     this.add(reward);
-    this.add(new UiButton(I18n.t(boss != null ? "choice.face" : "choice.play"), x, y - 112, 150, 22,
+    this.add(new UiButton(I18n.t(boss != null ? "choice.face" : "choice.play"), x, y - 103, 158, 22,
         boss != null ? "button" : "button_green", () -> {
           TableState table = this.run.startTable(offer);
           this.go(() -> new TableStage(this.run, table));

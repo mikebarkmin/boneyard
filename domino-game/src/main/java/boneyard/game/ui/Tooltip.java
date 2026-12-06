@@ -15,25 +15,24 @@ import org.openpatch.scratch.TextStyle;
  *
  * <p>Scratch for Java draws texts above sprites, so a tooltip made of a panel sprite would show
  * other texts through it. Instead the whole tooltip is one text in {@link TextStyle#BOX} style
- * (title and body), and a second, brass text paints the title over its first line.
+ * (title and body), and a brass label paints the title over the corresponding lines.
  */
 public final class Tooltip {
 
-  private static final double WIDTH = 230;
-  /** The pixel font's line height at {@link Style#TEXT}, and the box's padding (Text.PADDING). */
-  private static final double LINE = 20;
+  private static final double WIDTH = 272;
   private static final double PADDING = 8;
-  /** From a plain text's position (the middle of its first line) up to the top of that line. */
-  private static final double HALF_LINE = 10;
+  private static final double EDGE = 6;
 
   private final Stage stage;
-  private final Text box = new Text("", 0, 0, 0);
-  private final Label title = new Label("", 0, 0, Style.TEXT, Style.BRASS_LIGHT, TextAlign.LEFT, 0);
+  private final Text box = new Text("", 0, 0, WIDTH);
+  private final Label title = new Label("", 0, 0, Style.TEXT, Style.BRASS_LIGHT, TextAlign.LEFT,
+      WIDTH - 2 * PADDING);
   private String wantedTitle;
   private String wantedBody;
   private boolean requested;
-  private String shown;
-  private java.util.List<String> lines = java.util.List.of("");
+  private double width;
+  private double height;
+  private double halfLine;
 
   public Tooltip(Stage stage) {
     this.stage = stage;
@@ -71,31 +70,35 @@ public final class Tooltip {
       return;
     }
     this.requested = false;
-    String t = this.wantedTitle == null ? "" : this.wantedTitle;
-    String b = this.wantedBody == null || this.wantedBody.isEmpty() ? "" : "\n" + this.wantedBody;
-    String text = t + b;
-    if (!text.equals(this.shown)) {
-      // wrap here, with the font's real widths: then the number of lines is known exactly
-      this.shown = text;
-      this.lines = TextWrap.lines(text, WIDTH - 2 * PADDING);
-      this.box.showText(String.join("\n", this.lines));
-      this.title.showText(this.lines.get(0));
+    String heading = this.wantedTitle == null ? "" : this.wantedTitle;
+    String body = this.wantedBody == null ? "" : this.wantedBody;
+    String text = heading.isEmpty() || body.isEmpty() ? heading + body : heading + "\n" + body;
+    if (!text.equals(this.box.getText()) || !heading.equals(this.title.getText())) {
+      var layout = TextWrap.layout(text, Style.TEXT, WIDTH - 2 * PADDING);
+      this.width = layout.width() + 2 * PADDING;
+      this.height = layout.height() + 2 * PADDING;
+      this.halfLine = (layout.font().ascent(layout.size()) + layout.font().descent(layout.size())) / 2;
+      this.box.showText(text);
+      this.title.showText(heading);
     }
-    // a box stands on its bottom edge: put it above and to the right of the pointer, inside the stage
-    double height = this.lines.size() * LINE + 2 * PADDING;
     double mx = this.stage.getMouseX();
     double my = this.stage.getMouseY();
+    double rightEdge = Style.WIDTH / 2.0 - EDGE;
     double left = mx + 10;
-    if (left + WIDTH > Style.WIDTH / 2.0 - 2) {
-      left = mx - 10 - WIDTH;
+    if (left + this.width > rightEdge) {
+      left = mx - 10 - this.width;
     }
+    left = Math.clamp(left, -rightEdge, rightEdge - this.width);
+
+    double topEdge = Style.HEIGHT / 2.0 - EDGE;
     double bottom = my + 8;
-    bottom = Math.min(bottom, Style.HEIGHT / 2.0 - height - 2);
-    bottom = Math.max(bottom, -Style.HEIGHT / 2.0 + 2);
-    left = Math.round(left);
-    bottom = Math.round(bottom);
-    this.box.setPosition(left, bottom);
-    this.title.setPosition(left + PADDING, bottom + height - PADDING - HALF_LINE);
+    if (bottom + this.height > topEdge) {
+      bottom = my - 8 - this.height;
+    }
+    bottom = Math.max(-topEdge, Math.min(bottom, topEdge - this.height));
+    this.box.setPosition(Math.round(left), Math.round(bottom));
+    this.title.setPosition(Math.round(left) + PADDING,
+        Math.round(bottom) + this.height - PADDING - this.halfLine);
     this.box.show();
     this.title.show();
     // above every other text, overlays included

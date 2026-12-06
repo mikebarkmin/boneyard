@@ -114,15 +114,11 @@ public final class GridView {
     orient(sprite, p);
   }
 
-  /**
-   * Shows a stone as the numbers it was placed as (a ghost pip may count or not) and turns it to
-   * lie on its two cells: the picture has the smaller number on top, that end goes to its cell.
-   */
+  /** Turns the printed halves to their cells, preserving the stone's blinking ghost pips. */
   public static void orient(StoneSprite sprite, Placement p) {
-    sprite.showValues(p.firstValue(), p.secondValue());
-    boolean firstIsTop = p.firstValue() <= p.secondValue();
-    Pos from = firstIsTop ? p.second() : p.first();
-    Pos to = firstIsTop ? p.first() : p.second();
+    boolean firstIsPictureTop = p.firstIsTop() == sprite.lowOnTop();
+    Pos from = firstIsPictureTop ? p.second() : p.first();
+    Pos to = firstIsPictureTop ? p.first() : p.second();
     double compass = switch (from.dirTo(to)) {
       case UP -> 0;
       case RIGHT -> 90;

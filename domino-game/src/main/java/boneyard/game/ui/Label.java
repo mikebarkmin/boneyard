@@ -22,6 +22,7 @@ public class Label extends Text {
   private final TextAlign align;
   private final double wrapWidth;
   private Label shadow;
+  private double maxWidth;
 
   public Label(String text, double x, double y, double size, Color color) {
     this(text, x, y, size, color, TextAlign.CENTER, 0);
@@ -45,11 +46,32 @@ public class Label extends Text {
     return this;
   }
 
+  /** Fits a heading or number using the available whole-pixel font sizes. */
+  public Label fitWidth(double width) {
+    this.maxWidth = width;
+    this.fit(this.getText());
+    if (this.shadow != null) {
+      this.shadow.fitWidth(width);
+    }
+    return this;
+  }
+
+  private void fit(String text) {
+    if (this.maxWidth <= 0) {
+      return;
+    }
+    double fitted = this.size;
+    while (fitted > Style.TEXT && TextWrap.layout(text, fitted, 0).width() > this.maxWidth) {
+      fitted = fitted > Style.TEXT_BIG ? Style.TEXT_BIG : Style.TEXT;
+    }
+    this.setTextSize(fitted);
+  }
+
   /** Adds a drop shadow, one font pixel (more for bigger text) down and to the right. */
   public Label withShadow() {
     double d = Math.max(1, Math.round(this.size / Style.TEXT));
     this.shadow = new Label(this.getText(), this.getX() + d, this.getY() - d, this.size, SHADOW, this.align,
-        this.wrapWidth);
+        this.wrapWidth).fitWidth(this.maxWidth);
     this.shadow.setLayer(this.getLayer());
     return this;
   }
@@ -57,6 +79,7 @@ public class Label extends Text {
   @Override
   public void showText(String text) {
     super.showText(text);
+    this.fit(this.getText());
     if (this.shadow != null) {
       this.shadow.showText(text);
     }

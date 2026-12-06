@@ -268,13 +268,11 @@ and a half's choices are always neighbours.
 
 - **Where they come from:** Ossa's *Ghost Needle* tool (a ghost pip on each half of a stone), and
   her stones for sale (1 in 4 carries one on each half).
-- **Placing:** every number a half may count is a placement of its own (`LegalMoves.orientations`),
-  so the player picks the numbers like the direction (R or the mouse wheel when several fit), and
-  a ghost half can join cleanly where its printed number would break. Restricted cells (doubles,
-  even, low, sevens) check the numbers it is placed as.
-- **Showing:** in the hand the stone shader draws the ghost pips (`ghostA`/`ghostB` bit masks of the
-  3 × 3 spots, `StoneSprite.ghostMask`); stones with ghost pips keep the shader even at low quality.
-  On the board, and in its preview there, the stone shows the numbers it was placed as.
+- **Placing:** ghost pips count automatically when needed for a joint or a restricted cell. A free
+  half can use its ghost pips when another stone attaches. Open ends count their printed value
+  until a joint or cell restriction requires more pips.
+- **Showing:** the stone shader draws blinking ghost pips in the hand, in the placement preview and
+  on the board. Stones with ghost pips keep the shader at low quality.
 - Model: `Stone.ghostTop()/ghostBottom()`, `topValues()/bottomValues()`, `addGhostPip()`.
 
 ### 2.3 Tools (single-use items, ~15)

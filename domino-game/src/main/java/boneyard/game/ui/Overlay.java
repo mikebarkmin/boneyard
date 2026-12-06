@@ -18,6 +18,7 @@ import org.openpatch.scratch.TextAlign;
 public class Overlay {
 
   private final Stage stage;
+  private final double width;
   private final List<Sprite> sprites = new ArrayList<>();
   private final List<Text> texts = new ArrayList<>();
   private final List<Object[]> hints = new ArrayList<>();
@@ -26,6 +27,7 @@ public class Overlay {
 
   public Overlay(Stage stage, double width, double height) {
     this.stage = stage;
+    this.width = width;
     Sprite veil = new Sprite();
     veil.addCostume("veil", Assets.ui("white"));
     veil.setWidth(Style.WIDTH);
@@ -71,7 +73,7 @@ public class Overlay {
 
   /** A title in big letters. */
   public Label title(String text, double y, Color color) {
-    return this.add(new Label(text, 0, y, Style.TEXT_BIG, color));
+    return this.add(new Label(text, 0, y, Style.TEXT_BIG, color).fitWidth(this.width - 32));
   }
 
   public UiButton button(String text, double x, double y, double width, Runnable action) {

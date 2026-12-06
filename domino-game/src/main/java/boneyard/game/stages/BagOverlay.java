@@ -19,6 +19,8 @@ import java.util.function.Consumer;
  */
 final class BagOverlay {
 
+  static final double WIDTH = 520;
+  static final double HEIGHT = 328;
   private static final int PER_ROW = 15;
   private static final double GAP_X = 24;
   private static final double GAP_Y = 46;
@@ -33,7 +35,7 @@ final class BagOverlay {
   /** @param title what the player is asked, e.g. which stone gets an enchantment */
   static void show(BaseStage stage, Overlay overlay, RunState run, TableState table, String title,
       Consumer<Stone> pick, Runnable close) {
-    overlay.title(title, 136, Style.BRASS_LIGHT);
+    overlay.title(title, 134, Style.BRASS_LIGHT);
     overlay.label(I18n.t("bag.count", run.bag().size(), table == null ? run.bag().size()
         : table.drawPile().size()), 0, 112, Style.TEXT, Style.MUTED);
     List<Stone> stones = new ArrayList<>(run.bag());

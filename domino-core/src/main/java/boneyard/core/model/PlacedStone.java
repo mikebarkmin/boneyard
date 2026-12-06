@@ -1,13 +1,33 @@
 package boneyard.core.model;
 
-/**
- * A stone that lies on the grid.
- *
- * @param placement where and how it was placed
- * @param attachedTo the stone it was attached to, or null for the first stone
- * @param play the number of the play (1, 2, ...) in which it was placed
- */
-public record PlacedStone(Placement placement, PlacedStone attachedTo, int play) {
+/** A stone on the grid, with its placement and the pip values currently counted on each half. */
+public final class PlacedStone {
+
+  private final Placement placement;
+  private final PlacedStone attachedTo;
+  private final int play;
+  private int firstValue;
+  private int secondValue;
+
+  public PlacedStone(Placement placement, PlacedStone attachedTo, int play) {
+    this.placement = placement;
+    this.attachedTo = attachedTo;
+    this.play = play;
+    this.firstValue = placement.firstValue();
+    this.secondValue = placement.secondValue();
+  }
+
+  public Placement placement() {
+    return this.placement;
+  }
+
+  public PlacedStone attachedTo() {
+    return this.attachedTo;
+  }
+
+  public int play() {
+    return this.play;
+  }
 
   public Stone stone() {
     return this.placement.stone();
@@ -25,12 +45,20 @@ public record PlacedStone(Placement placement, PlacedStone attachedTo, int play)
     return this.first().equals(pos) || this.second().equals(pos);
   }
 
-  /** @return the number shown on the half that covers this cell */
+  /** The number this half currently counts. */
   public int valueAt(Pos pos) {
-    return this.first().equals(pos) ? this.placement.firstValue() : this.placement.secondValue();
+    return this.first().equals(pos) ? this.firstValue : this.secondValue;
+  }
+
+  void setValueAt(Pos pos, int value) {
+    if (this.first().equals(pos)) {
+      this.firstValue = value;
+    } else {
+      this.secondValue = value;
+    }
   }
 
   public boolean isDouble() {
-    return this.placement.firstValue() == this.placement.secondValue();
+    return this.firstValue == this.secondValue;
   }
 }

@@ -133,17 +133,17 @@ public final class Tour {
       return stage;
     });
     steps.add(() -> {
-      // 24: ghost pips: shimmering in the hand, placed as a higher number on the board
+      // 24: ghost pips stay visible on the board, even after a joint uses them.
       RunState run = newRun();
       TableState table = run.startTable(run.offers().get(0));
       for (int i = 0; i < 3; i++) {
         table.hand().get(i).addGhostPip();
       }
-      table.hand().get(1).addGhostPip();
       Stone first = table.hand().get(0);
       table.stage(table.legalMoves(first).stream()
-          .filter(p -> p.firstValue() != first.top() && p.firstValue() != first.bottom()).findFirst()
-          .orElse(table.legalMoves(first).get(0)));
+          .filter(p -> p.first().x() == 3 && p.first().y() == 2).findFirst().orElseThrow());
+      table.hand().stream().flatMap(stone -> table.legalMoves(stone).stream())
+          .filter(p -> p.endValue() > p.end().value()).findFirst().ifPresent(table::stage);
       table.play();
       return new TableStage(run, table);
     });

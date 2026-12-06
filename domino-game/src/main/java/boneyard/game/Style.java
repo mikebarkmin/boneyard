@@ -36,23 +36,31 @@ public final class Style {
 
   private Style() {}
 
-  /** @return 12,345 */
   /** @return "12,345"; from a hundred million on "1.23e8", so endless scores still fit */
   public static String number(long value) {
     if (Math.abs(value) >= 100_000_000L) {
-      return scientific(value);
+      return scientific(value, 2);
     }
     return String.format(java.util.Locale.ROOT, "%,d", value);
   }
 
-  private static String scientific(double value) {
+  /** Shortens large point counts to fit the score chip. */
+  public static String chipPoints(long value) {
+    return value >= 100_000 ? chipScientific(value) : number(value);
+  }
+
+  private static String chipScientific(double value) {
+    return scientific(value, Math.abs(value) >= 1_000_000_000 ? 1 : 2);
+  }
+
+  private static String scientific(double value, int decimals) {
     int exp = (int) Math.floor(Math.log10(Math.abs(value)));
     double mantissa = value / Math.pow(10, exp);
     if (Math.abs(mantissa) >= 9.995) {
       mantissa /= 10;
       exp++;
     }
-    return String.format(java.util.Locale.ROOT, "%.2fe%d", mantissa, exp);
+    return String.format(java.util.Locale.ROOT, "%." + decimals + "fe%d", mantissa, exp);
   }
 
   /** @return "x1.5" or "x2" */
@@ -67,7 +75,7 @@ public final class Style {
   /** @return a Mult value with at most one decimal */
   public static String mult(double value) {
     if (Math.abs(value) >= 100_000) {
-      return scientific(value);
+      return chipScientific(value);
     }
     return value == Math.rint(value) ? Long.toString((long) value) : String.format(java.util.Locale.ROOT, "%.1f", value);
   }

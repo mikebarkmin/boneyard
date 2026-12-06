@@ -164,18 +164,17 @@ public final class Grid {
     this.cell(placement.first()).setFogged(false);
     this.cell(placement.second()).setFogged(false);
     this.placed.add(stone);
-    boolean isDouble = stone.isDouble();
-    if (placement.end() == null) {
-      // the set: both halves are open
-      this.ends.add(new OpenEnd(placement.first(), placement.firstValue(), stone, isDouble));
-      this.ends.add(new OpenEnd(placement.second(), placement.secondValue(), stone, isDouble));
+    OpenEnd end = placement.end();
+    if (end == null) {
+      this.ends.add(new OpenEnd(placement.first(), placement.firstValue(), stone));
     } else {
-      this.ends.remove(placement.end());
-      this.ends.add(new OpenEnd(placement.second(), placement.secondValue(), stone, isDouble));
-      if (isDouble) {
-        // a double branches: its inner half stays open as well (a "spinner")
-        this.ends.add(new OpenEnd(placement.first(), placement.firstValue(), stone, true));
-      }
+      this.ends.remove(end);
+      end.owner().setValueAt(end.pos(), placement.endValue());
+    }
+    this.ends.add(new OpenEnd(placement.second(), placement.secondValue(), stone));
+    if (end != null && stone.isDouble()) {
+      // A double branches when it is laid, keeping the already matched half open.
+      this.ends.add(new OpenEnd(placement.first(), placement.firstValue(), stone));
     }
     return stone;
   }
@@ -188,6 +187,10 @@ public final class Grid {
     PlacedStone last = this.placed.remove(this.placed.size() - 1);
     this.cell(last.first()).setOccupant(null);
     this.cell(last.second()).setOccupant(null);
+    OpenEnd end = last.placement().end();
+    if (end != null) {
+      end.owner().setValueAt(end.pos(), end.value());
+    }
     this.ends = this.history.pop();
     return last;
   }

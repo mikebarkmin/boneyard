@@ -71,16 +71,6 @@ public class StoneSprite extends Sprite {
         : ghostMask(this.stone.top(), this.stone.ghostTop()));
   }
 
-  /**
-   * Shows the stone as the numbers it was placed as (on the board, and its preview there): a 3 with
-   * a ghost pip placed as a 4 shows four pips.
-   */
-  public void showValues(int first, int second) {
-    this.wear(Assets.stone(this.theme, Math.min(first, second), Math.max(first, second)));
-    this.shader.set("ghostA", 0);
-    this.shader.set("ghostB", 0);
-  }
-
   private void wear(String path) {
     if (!path.equals(this.costume)) {
       this.costume = path;
