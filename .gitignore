@@ -1,0 +1,24 @@
+# build output
+target/
+
+# IDE files
+.project
+.classpath
+.settings/
+.idea/
+*.iml
+.vscode/
+
+# Python
+__pycache__/
+*.pyc
+
+# transcripts of the Codex image jobs
+*.log
+
+.DS_Store
+
+# kept on disk, not in the repository: the old Kenney pack and painted art
+kenney_domino-pack/
+art/generated/
+art/CODEX_ART_BRIEF.md

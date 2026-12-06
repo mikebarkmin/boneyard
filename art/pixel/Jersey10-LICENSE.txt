@@ -1,0 +1,9 @@
+Jersey 10
+Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey)
+Designer: Sarah Cadigan-Fried
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+The license is available with a FAQ at: https://openfontlicense.org
+
+The game uses the copy bundled with scratch-for-java; this copy is only used by
+tools/build_assets.py to draw the logo.

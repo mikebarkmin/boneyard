@@ -1,0 +1,482 @@
+package boneyard.core.run;
+
+import boneyard.core.content.Boss;
+import boneyard.core.content.Effect;
+import boneyard.core.content.ToolType;
+import boneyard.core.model.Cell;
+import boneyard.core.model.CellType;
+import boneyard.core.model.Grid;
+import boneyard.core.model.Inlay;
+import boneyard.core.model.PlacedStone;
+import boneyard.core.model.Placement;
+import boneyard.core.model.Pos;
+import boneyard.core.model.Restriction;
+import boneyard.core.model.Stone;
+import boneyard.core.rules.JoinRules;
+import boneyard.core.rules.LegalMoves;
+import boneyard.core.scoring.Pattern;
+import boneyard.core.scoring.ScoreResult;
+import boneyard.core.scoring.ScoringEngine;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+
+/**
+ * One table (one round): the grid, the hand, the boneyard and the score.
+ *
+ * <p>A play works in two phases. First the player <em>stages</em> up to three stones with
+ * {@link #stage(Placement)}; they lie on the grid and can be taken back with {@link #unstage()}.
+ * Then {@link #play()} scores them all at once and refills the hand.
+ */
+public final class TableState {
+
+  /** At most this many stones can be knocked away at once. */
+  public static final int MAX_KNOCK = 3;
+
+  private final RunState run;
+  private final TableOffer offer;
+  private final Grid grid;
+  private final Random random;
+  private final Random drawRandom;
+  private final Deque<Stone> drawPile = new ArrayDeque<>();
+  private final List<Stone> hand = new ArrayList<>();
+  private final List<Effect> effects = new ArrayList<>();
+  private final JoinRules joinRules;
+  private final int handSize;
+  private final int maxPerPlay;
+  private int playsLeft;
+  private int knocksLeft;
+  private int playNumber = 1;
+  private long score;
+  private int soulsEarned;
+  private final List<PlacedStone> pending = new ArrayList<>();
+  private List<PlacedStone> lastPlay = List.of();
+  private Set<Pattern> lastTriggered = EnumSet.noneOf(Pattern.class);
+  private final Set<Stone> destroyed = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+  TableState(RunState run, TableOffer offer) {
+    this.run = run;
+    this.offer = offer;
+    // two streams: the draw pile, and the luck of scoring and effects (dice, wishbone, rot, bosses),
+    // so how a plot is played does not change which stones come next
+    this.random = run.stream("luck", run.hall(), offer.kind().ordinal());
+    this.drawRandom = run.stream("draw", run.hall(), offer.kind().ordinal());
+    this.grid = Grid.fromTemplate(offer.layout());
+    this.effects.addAll(run.rules());
+    if (offer.boss() != null) {
+      this.effects.add(offer.boss());
+    }
+    this.effects.add(offer.modifier());
+
+    JoinRules rules = JoinRules.CLASSIC;
+    int hand = RunState.BASE_HAND + run.handBonus();
+    int plays = RunState.BASE_PLAYS + run.playsBonus();
+    int knocks = RunState.BASE_KNOCKS + run.knocksBonus();
+    int perPlay = RunState.BASE_STONES_PER_PLAY;
+    for (Effect e : this.effects) {
+      rules = e.joinRules(rules);
+      hand += e.handSizeDelta();
+      plays += e.playsDelta();
+      knocks += e.knocksDelta();
+      perPlay += e.stonesPerPlayDelta();
+    }
+    this.joinRules = rules;
+    this.handSize = Math.max(3, hand);
+    this.playsLeft = Math.max(1, plays);
+    this.knocksLeft = Math.max(0, knocks);
+    this.maxPerPlay = Math.max(1, perPlay);
+
+    // the run's own cells first, so that bosses can change them
+    for (CellType upgrade : run.cellUpgrades()) {
+      this.scatter(upgrade, 1);
+    }
+    for (Effect e : this.effects) {
+      e.onTableStart(this);
+    }
+    List<Stone> shuffled = new ArrayList<>(run.bag());
+    Collections.shuffle(shuffled, this.drawRandom);
+    this.drawPile.addAll(shuffled);
+    this.draw(this.handSize);
+  }
+
+  // ---- reading the state ------------------------------------------------------------------
+
+  public RunState run() {
+    return this.run;
+  }
+
+  public TableOffer offer() {
+    return this.offer;
+  }
+
+  public Boss boss() {
+    return this.offer.boss();
+  }
+
+  public Grid grid() {
+    return this.grid;
+  }
+
+  public Random random() {
+    return this.random;
+  }
+
+  public List<Stone> hand() {
+    return Collections.unmodifiableList(this.hand);
+  }
+
+  public Deque<Stone> drawPile() {
+    return this.drawPile;
+  }
+
+  /** @return house rules (left to right), then the boss, then the table modifier */
+  public List<Effect> effects() {
+    return Collections.unmodifiableList(this.effects);
+  }
+
+  public JoinRules joinRules() {
+    return this.joinRules;
+  }
+
+  public int handSize() {
+    return this.handSize;
+  }
+
+  public int maxPerPlay() {
+    return this.maxPerPlay;
+  }
+
+  public int playsLeft() {
+    return this.playsLeft;
+  }
+
+  public int knocksLeft() {
+    return this.knocksLeft;
+  }
+
+  /** @return the number of the play being made now: 1 for the first */
+  public int playNumber() {
+    return this.playNumber;
+  }
+
+  public boolean isLastPlay() {
+    return this.playsLeft == 1;
+  }
+
+  public long score() {
+    return this.score;
+  }
+
+  public long target() {
+    return this.offer.target();
+  }
+
+  public int soulsEarned() {
+    return this.soulsEarned;
+  }
+
+  public List<PlacedStone> pending() {
+    return Collections.unmodifiableList(this.pending);
+  }
+
+  public List<PlacedStone> lastPlay() {
+    return this.lastPlay;
+  }
+
+  public Set<Pattern> lastTriggered() {
+    return this.lastTriggered;
+  }
+
+  public boolean isWon() {
+    return this.score >= this.target();
+  }
+
+  public boolean isOver() {
+    return this.isWon() || this.playsLeft <= 0;
+  }
+
+  /** An iron stone ignores negative cells. */
+  public boolean isNegativeIgnored(PlacedStone stone) {
+    return stone.stone().inlay() == Inlay.IRON;
+  }
+
+  public Set<Stone> destroyed() {
+    return Collections.unmodifiableSet(this.destroyed);
+  }
+
+  // ---- moves ------------------------------------------------------------------------------
+
+  public List<Placement> legalMoves(Stone stone) {
+    return LegalMoves.forStone(this.grid, stone, this.joinRules);
+  }
+
+  /** @return whether no stone in the hand can be placed anywhere */
+  public boolean isBlocked() {
+    if (this.grid.isEmpty() && !this.hand.isEmpty()) {
+      return false;
+    }
+    for (Stone s : this.hand) {
+      if (!this.legalMoves(s).isEmpty()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  public boolean canStage() {
+    return !this.isOver() && this.pending.size() < this.maxPerPlay;
+  }
+
+  /** Puts a stone from the hand on the grid, for the play being prepared. */
+  public PlacedStone stage(Placement placement) {
+    if (!this.canStage()) {
+      throw new IllegalStateException("No more stones this play");
+    }
+    if (!this.hand.remove(placement.stone())) {
+      throw new IllegalArgumentException(placement.stone() + " is not in the hand");
+    }
+    PlacedStone placed = this.grid.place(placement, this.playNumber);
+    this.pending.add(placed);
+    return placed;
+  }
+
+  /** Takes the last staged stone back into the hand. */
+  public PlacedStone unstage() {
+    if (this.pending.isEmpty()) {
+      return null;
+    }
+    PlacedStone last = this.pending.remove(this.pending.size() - 1);
+    this.grid.undo();
+    this.hand.add(last.stone());
+    return last;
+  }
+
+  /**
+   * Takes a staged stone of this play back into the hand, to put it somewhere else. The stones
+   * staged after it are lifted too and laid again in order where they still fit; one that hung on
+   * the lifted stone (or on another that no longer fits) goes back into the hand as well.
+   *
+   * @return the stones now back in the hand, the lifted one first; empty if it was not staged
+   */
+  public List<Stone> pickUp(PlacedStone target) {
+    int index = this.pending.indexOf(target);
+    if (index < 0) {
+      return List.of();
+    }
+    List<PlacedStone> later = new ArrayList<>(this.pending.subList(index + 1, this.pending.size()));
+    while (this.pending.size() > index) {
+      this.unstage();
+    }
+    List<Stone> back = new ArrayList<>(List.of(target.stone()));
+    for (PlacedStone old : later) {
+      Placement again = this.legalMoves(old.stone()).stream()
+          .filter(p -> p.first().equals(old.first()) && p.second().equals(old.second())
+              && p.firstValue() == old.placement().firstValue() && p.secondValue() == old.placement().secondValue()
+              && p.join().isBroken() == old.placement().join().isBroken())
+          .findFirst().orElse(null);
+      if (again != null) {
+        this.stage(again);
+      } else {
+        back.add(old.stone());
+      }
+    }
+    return back;
+  }
+
+  /** For tests and the debug key: the score jumps to the score line, so the table is won. */
+  public void debugWin() {
+    this.score = Math.max(this.score, this.target());
+  }
+
+  /** Scores the staged stones, refills the hand and moves on to the next play. */
+  public ScoreResult play() {
+    if (this.pending.isEmpty() || this.isOver()) {
+      throw new IllegalStateException("Nothing to play");
+    }
+    ScoreResult result = ScoringEngine.score(this, this.pending);
+    // saturating: deep in endless mode a score must never wrap around to negative
+    this.score = this.score > Long.MAX_VALUE - result.total() ? Long.MAX_VALUE : this.score + result.total();
+    this.soulsEarned += result.souls();
+    this.run.addSouls(result.souls());
+    this.run.stats().recordPlay(result.total(), this.pending.size());
+    this.lastTriggered = result.triggered();
+    this.lastPlay = List.copyOf(this.pending);
+    this.pending.clear();
+    this.grid.commit();
+    this.endPlay();
+    return result;
+  }
+
+  /** @return what the staged stones would score if played now */
+  public ScoreResult preview() {
+    return ScoringEngine.preview(this, this.pending);
+  }
+
+  /** No stone fits: give up this play and draw an extra stone. */
+  public void pass() {
+    while (!this.pending.isEmpty()) {
+      this.unstage();
+    }
+    this.lastTriggered = EnumSet.noneOf(Pattern.class);
+    this.lastPlay = List.of();
+    if (!this.drawPile.isEmpty()) {
+      this.hand.add(this.drawPile.poll());
+    }
+    this.endPlay();
+  }
+
+  private void endPlay() {
+    this.playsLeft--;
+    this.playNumber++;
+    this.draw(this.handSize - this.hand.size());
+    for (Effect e : this.effects) {
+      e.afterPlay(this);
+    }
+  }
+
+  public boolean canKnock() {
+    return this.knocksLeft > 0 && this.pending.isEmpty() && !this.isOver();
+  }
+
+  /** Throws up to three stones away and draws new ones. */
+  public void knock(List<Stone> stones) {
+    if (!this.canKnock() || stones.isEmpty() || stones.size() > MAX_KNOCK) {
+      throw new IllegalStateException("Cannot knock now");
+    }
+    List<Stone> knocked = new ArrayList<>();
+    for (Stone s : stones) {
+      if (this.hand.remove(s)) {
+        knocked.add(s);
+      }
+    }
+    this.knocksLeft--;
+    this.draw(knocked.size());
+    for (Effect e : this.effects) {
+      e.onKnock(this, knocked);
+    }
+  }
+
+  /**
+   * For the tutorial: a stone from an earlier play already on the board, and a fixed hand; the rest
+   * of the bag stays the draw pile.
+   *
+   * @param start the stone on the board: its two numbers and two cells, {a, b, x1, y1, x2, y2}
+   * @param hand the stones in hand, as {a, b} pairs
+   */
+  void rig(int[] start, int[][] hand) {
+    this.drawPile.addAll(this.hand);
+    this.hand.clear();
+    Stone first = this.takeFromPile(start[0], start[1]);
+    Pos a = new Pos(start[2], start[3]);
+    Pos b = new Pos(start[4], start[5]);
+    Placement placement = this.legalMoves(first).stream()
+        .filter(p -> p.first().equals(a) && p.second().equals(b) && p.firstValue() == start[0])
+        .findFirst().orElseThrow();
+    this.grid.place(placement, 0);
+    for (int[] pair : hand) {
+      this.hand.add(this.takeFromPile(pair[0], pair[1]));
+    }
+  }
+
+  private Stone takeFromPile(int x, int y) {
+    Stone stone = this.drawPile.stream()
+        .filter(s -> (s.top() == x && s.bottom() == y) || (s.top() == y && s.bottom() == x))
+        .findFirst().orElseThrow(() -> new IllegalStateException("no " + x + "|" + y + " in the pile"));
+    this.drawPile.remove(stone);
+    return stone;
+  }
+
+  private void draw(int count) {
+    for (int i = 0; i < count && !this.drawPile.isEmpty(); i++) {
+      this.hand.add(this.drawPile.poll());
+    }
+  }
+
+  /** Sorts the hand by pips, high first, so similar stones sit together. */
+  public void sortHand() {
+    this.hand.sort((a, b) -> Integer.compare(b.pips() * 10 + Math.max(b.top(), b.bottom()),
+        a.pips() * 10 + Math.max(a.top(), a.bottom())));
+  }
+
+  // ---- tools ------------------------------------------------------------------------------
+
+  /**
+   * Uses a tool from the run's tool slots.
+   *
+   * @param tool the tool
+   * @param target the selected stone in the hand, for tools that need one
+   * @return whether the tool was used (and is gone)
+   */
+  public boolean useTool(ToolType tool, Stone target) {
+    if (!this.run.tools().contains(tool) || this.isOver()) {
+      return false;
+    }
+    if (tool.needsStone && (target == null || !this.hand.contains(target))) {
+      return false;
+    }
+    switch (tool) {
+      case CHISEL -> target.setPips(target.top() + 1, target.bottom() + 1);
+      case NEEDLE -> target.addGhostPip();
+      case SAW -> {
+        this.hand.remove(target);
+        this.run.removeStone(target);
+        this.draw(1);
+      }
+      case CHALK -> this.run.levels().levelUp(
+          this.lastTriggered.isEmpty() ? Pattern.FIVES : this.lastTriggered.iterator().next(), 1);
+      case PAINT -> this.scatter(CellType.BONUS, 3);
+      case SCRUB -> {
+        for (Pos p : this.grid.positions()) {
+          Cell cell = this.grid.cell(p);
+          if (cell.type().isNegative() && cell.type() != CellType.WALL) {
+            cell.setType(CellType.NORMAL);
+          }
+          cell.setRestriction(Restriction.NONE);
+        }
+      }
+      case GILD -> target.setInlay(Inlay.GOLD);
+      case MOULD -> target.setInlay(Inlay.ROTTEN);
+      case SHUFFLE -> {
+        List<Stone> back = new ArrayList<>(this.hand);
+        this.hand.clear();
+        Collections.shuffle(back, this.drawRandom);
+        List<Stone> pile = new ArrayList<>(this.drawPile);
+        pile.addAll(back);
+        Collections.shuffle(pile, this.drawRandom);
+        this.drawPile.clear();
+        this.drawPile.addAll(pile);
+        this.draw(this.handSize);
+      }
+    }
+    this.run.removeTool(tool);
+    return true;
+  }
+
+  // ---- helpers for effects ----------------------------------------------------------------
+
+  /** Turns {@code count} random free, normal, unrestricted cells into the given type. */
+  public void scatter(CellType type, int count) {
+    List<Pos> candidates = new ArrayList<>();
+    for (Pos p : this.grid.positions()) {
+      Cell c = this.grid.cell(p);
+      if (c.type() == CellType.NORMAL && c.isFree() && c.restriction() == Restriction.NONE && !c.isFogged()) {
+        candidates.add(p);
+      }
+    }
+    Collections.shuffle(candidates, this.random);
+    for (int i = 0; i < count && i < candidates.size(); i++) {
+      this.grid.cell(candidates.get(i)).setType(type);
+    }
+  }
+
+  /** Marks a stone to leave the bag when the table ends (cracked cells, rotten stones that crumbled). */
+  public void destroyAfterTable(Stone stone) {
+    this.destroyed.add(stone);
+  }
+}
