@@ -171,7 +171,9 @@ class BossFightTest {
     assertTrue(boss.isEnraged());
     assertTrue(boss.lastTurn().enraged());
     assertEquals(4, boss.nextMoveSize());
-    assertEquals(Boss.SEALS, boss.seals().size());
+    // no seal was broken: the three are still there, and one more joins them
+    assertEquals(Boss.SEALS + Boss.NEW_STAGE_SEALS, boss.seals().size());
+    assertEquals(boss.seals().size(), new HashSet<>(boss.seals()).size());
     playOut(table);
     assertTrue(table.isWon());
     assertEquals(2, table.phase());
@@ -188,6 +190,25 @@ class BossFightTest {
         table.play();
       }
     }
+  }
+
+  @Test
+  void theKingTakesHisTributeThreeTimesAndSwitchesOffTwoPatternsAtTheEnd() {
+    TableState table = bossTable("king", 11, 1);
+    boneyard.core.content.bosses.BoneyardKing king = (boneyard.core.content.bosses.BoneyardKing) table.boss();
+    assertEquals(3, king.lines());
+    int plays = table.playsLeft();
+    while (!table.isOver() && table.phase() < 3) {
+      Placement p = table.hand().stream().flatMap(st -> table.legalMoves(st).stream()).findFirst().orElseThrow();
+      table.stage(p);
+      table.play();
+      assertTrue(king.twists().size() == 1 || table.phase() == 3, "two patterns only in stage 3");
+    }
+    assertEquals(3, table.phase());
+    assertFalse(table.isWon());
+    assertEquals(2, king.twists().size());
+    assertFalse(king.twists().get(0) == king.twists().get(1));
+    assertTrue(table.playsLeft() >= plays - 2, "each new stage gives a play back");
   }
 
   @Test

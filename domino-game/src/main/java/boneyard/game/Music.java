@@ -37,6 +37,16 @@ public final class Music {
     play(Assets.exists(path(theme)) ? theme : BOSS + "_rage");
   }
 
+  /** The boss's third stage (the King's true form): its final arrangement, or the rage one. */
+  public static void playFinal(Boss boss) {
+    String theme = "boss_" + boss.id() + "_final";
+    if (Assets.exists(path(theme))) {
+      play(theme);
+    } else {
+      playRage(boss);
+    }
+  }
+
   /** Plays a track; the one playing already plays on. */
   public static void play(String track) {
     try {

@@ -65,6 +65,12 @@ public final class Assets {
     return orUnknown("assets/bosses/" + id + ".png");
   }
 
+  /** @return the boss in the third stage of its fight (the King's true form), or its raging one */
+  public static String bossFinal(String id) {
+    String path = "assets/bosses/" + id + "_final.png";
+    return exists(path) ? path : bossRage(id);
+  }
+
   /** @return the boss raging in the second half of its fight, or its usual portrait */
   public static String bossRage(String id) {
     String path = "assets/bosses/" + id + "_rage.png";

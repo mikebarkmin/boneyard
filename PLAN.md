@@ -356,7 +356,7 @@ A boss fight has three parts, the same for every boss (`Boss`):
 - **Two lines.** A boss takes its tribute twice (each ×1.5 the crypt's line; "TRIBUTE 1/2"). The first
   time, the offerings start again from nothing: what a play scores beyond the line is lost, so one
   huge play cannot end the fight. You get one more play, so a first line reached late is not a loss
-  foretold. The boss rages: its moves take twice as many cells, three fresh seals appear, the screen
+  foretold. The boss rages: its moves take twice as many cells, one more seal joins those still unbroken (seals broken earlier still count), the screen
   shakes, its portrait turns to its raging one (`bosses/<id>_rage.png`) and its rage arrangement
   plays (`*_rage.ogg`). A boss beaten by its seals stays beaten. The rule is told where it cannot be
   missed: the boss's entrance says "Takes its tribute twice: 2 × 1,350", the table choice shows
@@ -376,6 +376,20 @@ A boss fight has three parts, the same for every boss (`Boss`):
 | **The Gambler** | – | 5 bone dice: random mult ×0.5 to ×3. | Throws 2 dice in front of your stones. |
 | **The Collapse** | – | – | The edge (row or column) farthest from your stones falls in. |
 | **Final: The Boneyard King** | A different pattern switched off every play. | Fog over half the grid. | The fog grows back over 3 cells. |
+
+**The Boneyard King has three stages**: he takes his tribute three times, each ×1.2 the crypt's line
+("Fordert seinen Tribut dreimal: 3 × N", three diamonds beside "TRIBUTE 1/3"). Stage 1 is the fog
+and one pattern off per play. Stage 2 is his rage: the fog grows back twice as fast, one more seal,
++1 play, `king_rage.png` and `boss_king_rage.ogg`. Stage 3 is his true form: **two** patterns off
+every play, one more seal and +1 play again, `king_final.png` and a third arrangement,
+`boss_king_final.ogg`. In the simulation (600 runs) the bot wins 69 % of King fights, against 80 % with
+two lines of ×1.5, and runs are won 21 % of the time instead of 24 %: the King is the hardest fight of
+a run, as a final boss should be.
+
+Seals carry over between stages: a new stage adds **one** seal to those still unbroken instead of
+laying three fresh ones, so breaking seals early is never wasted (3 seals for a boss, up to 5 for
+the King). In the simulation (600 runs) this lifts runs won from 21 % to 23 %, King fights won from
+69 % to 73 %, and bosses beaten by their seals from 19 % to 21 %.
 
 **Measured** (bot, 300–400 runs over the three bags, `Bot` values a seal at a tenth of the line).
 Scores grow so steeply within a table that one score line, at ×2, was mostly won in two plays of

@@ -152,7 +152,11 @@ public class TableStage extends BaseStage {
     BoardStyle style = BoardStyle.of(boss);
     Music.playPlot(boss);
     if (boss != null && boss.isEnraged() && !boss.isBroken() && !table.isOver()) {
-      Music.playRage(boss);
+      if (table.phase() >= 3) {
+        Music.playFinal(boss);
+      } else {
+        Music.playRage(boss);
+      }
     }
     this.style = style;
     this.background.setStyle(style);
@@ -160,7 +164,7 @@ public class TableStage extends BaseStage {
     this.tableName = boss != null ? Names.boss(boss)
         : modifier == TableModifier.PLAIN ? I18n.t("table.kind." + table.offer().kind().name())
             : Names.modifier(modifier);
-    this.tableDesc = boss != null ? Names.bossDesc(boss) + "\n" + I18n.t("boss.fight")
+    this.tableDesc = boss != null ? Names.bossDesc(boss) + "\n" + I18n.t("boss.fight", boss.lines())
         : modifier == TableModifier.PLAIN ? I18n.t("table.plain") : Names.modifierDesc(modifier);
 
     // ---- left column: where we are and the numbers ------------------------------------------
@@ -176,13 +180,17 @@ public class TableStage extends BaseStage {
         TextAlign.CENTER, COLUMN_W - 20));
     if (boss != null) {
       IconSlot portrait = new IconSlot(this.tooltip, lx, BOSS_PORTRAIT_Y);
-      portrait.setIcon(table.phase() > 1 && !boss.isBroken() ? Assets.bossRage(boss.id()) : Assets.boss(boss.id()));
+      portrait.setIcon(boss.isBroken() || table.phase() == 1 ? Assets.boss(boss.id())
+          : table.phase() == 2 ? Assets.bossRage(boss.id()) : Assets.bossFinal(boss.id()));
       this.bossPortrait = portrait;
       this.add(portrait);
-      for (int i = 0; i < Boss.SEALS; i++) {
+      // a pip for every seal the fight can lay, beside the portrait; the later ones show once laid
+      int pips = boss.maxSeals();
+      double step = pips <= 3 ? 16 : 48.0 / (pips - 1);
+      for (int i = 0; i < pips; i++) {
         Sprite pip = new Sprite();
         pip.addCostume("seal", Assets.ui("seal"));
-        pip.setPosition(lx + 46, BOSS_PORTRAIT_Y + 16 - i * 16);
+        pip.setPosition(lx + 46, BOSS_PORTRAIT_Y + (pips <= 3 ? 16 : 24) - i * step);
         pip.disableHitbox();
         this.sealPips.add(pip);
         this.add(pip);
@@ -203,11 +211,11 @@ public class TableStage extends BaseStage {
     this.add(this.targetHeading);
     this.shownPhase = table.phase();
     if (boss != null) {
-      for (int i = 0; i < Boss.LINES; i++) {
+      for (int i = 0; i < boss.lines(); i++) {
         Sprite mark = new Sprite();
         mark.addCostume("open", Assets.ui("tribute_open"));
         mark.addCostume("paid", Assets.ui("tribute_paid"));
-        mark.setPosition(lx + (i == 0 ? -50 : 50), 4);
+        mark.setPosition(lx, 4); // placed beside the heading in refreshBoss
         mark.disableHitbox();
         this.tributeMarks.add(mark);
         this.add(mark);
@@ -844,7 +852,7 @@ public class TableStage extends BaseStage {
     }
     if (!turn.brokenSeals().isEmpty() && !turn.beaten()) {
       Sfx.play(this, Sfx.GLASS, 100);
-      news = I18n.t("boss.seal.broken", name, Boss.SEALS - boss.seals().size(), Boss.SEALS, turn.souls());
+      news = I18n.t(turn.souls() == 1 ? "boss.seal.broken.one" : "boss.seal.broken", name, boss.sealsBroken(), boss.sealsLaid(), turn.souls());
     }
     if (this.table.phase() > this.shownPhase) {
       // the first line is reached: the score crumbles back to nothing and the boss rages
@@ -853,12 +861,20 @@ public class TableStage extends BaseStage {
       this.fx.flash(0.35);
       this.fx.sparks(LEFT_X, SCORE_Y, Style.BAD, 30);
       Sfx.play(this, Sfx.CRUMBLE, 100);
+      boolean last = this.shownPhase >= 3;
       if (!boss.isBroken()) {
-        Music.playRage(boss);
-        this.bossPortrait.setIcon(Assets.bossRage(boss.id()));
+        if (last) {
+          Music.playFinal(boss);
+          this.bossPortrait.setIcon(Assets.bossFinal(boss.id()));
+          this.fx.flash(0.5);
+          this.fx.sparks(LEFT_X, BOSS_PORTRAIT_Y, Style.SOULS, 50);
+        } else {
+          Music.playRage(boss);
+          this.bossPortrait.setIcon(Assets.bossRage(boss.id()));
+        }
         this.fx.sparks(LEFT_X, BOSS_PORTRAIT_Y, Style.BAD, 30);
       }
-      news = I18n.t("boss.phase2", name);
+      news = I18n.t(last ? "boss.phase3" : "boss.phase2", name);
     }
     if (turn.beaten()) {
       this.fx.shake(10);
@@ -895,18 +911,34 @@ public class TableStage extends BaseStage {
       return;
     }
     for (int i = 0; i < this.sealPips.size(); i++) {
-      this.sealPips.get(i).setTransparency(i < boss.seals().size() ? 0 : 80);
+      Sprite pip = this.sealPips.get(i);
+      if (i < boss.sealsLaid()) {
+        pip.show();
+        // unbroken seals first, then the broken ones, faded
+        pip.setTransparency(i < boss.seals().size() ? 0 : 80);
+      } else {
+        pip.hide();
+      }
     }
-    this.targetHeading.showText(I18n.t("table.target.boss", this.table.phase(), Boss.LINES));
+    String heading = I18n.t("table.target.boss", this.table.phase(), boss.lines());
+    this.targetHeading.showText(heading);
+    // the diamonds beside the heading, read left to right: the left side takes the extra one
+    double half = boneyard.game.ui.TextWrap.width(heading) / 2 + 7;
+    int left = (this.tributeMarks.size() + 1) / 2;
     for (int i = 0; i < this.tributeMarks.size(); i++) {
       boolean paid = i + 1 < this.table.phase() || this.table.isWon();
-      this.tributeMarks.get(i).switchCostume(paid ? "paid" : "open");
+      Sprite mark = this.tributeMarks.get(i);
+      mark.switchCostume(paid ? "paid" : "open");
+      double x = i < left ? -half - 10 * (left - 1 - i) : half + 10 * (i - left);
+      mark.setPosition(LEFT_X + Math.round(x), 4);
     }
     String line;
     if (boss.isBroken()) {
       line = I18n.t("boss.status.beaten");
     } else if (boss instanceof BoneyardKing king) {
-      line = I18n.t("boss.king.next", Names.pattern(king.twist()));
+      List<boneyard.core.scoring.Pattern> off = king.twists();
+      line = off.size() == 1 ? I18n.t("boss.king.next", Names.pattern(off.get(0)))
+          : I18n.t("boss.king.next2", Names.pattern(off.get(0)), Names.pattern(off.get(1)));
     } else if (boss.isStunned()) {
       line = I18n.t("boss.status.stunned");
     } else if (!boss.moves()) {

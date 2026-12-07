@@ -83,7 +83,7 @@ final class BossIntro {
     this.name = new Label(Names.boss(boss), TEXT_X, 12, Style.TEXT_HUGE, color).withShadow().fitWidth(380);
     this.twist = new Label(Names.bossDesc(boss), TEXT_X, -24, Style.TEXT, Style.BONE, TextAlign.CENTER, 410)
         .withShadow();
-    this.tribute = new Label(I18n.t("boss.intro.tribute", Boss.LINES, Style.number(target)), TEXT_X, -84,
+    this.tribute = new Label(I18n.t("boss.intro.tribute." + boss.lines(), boss.lines(), Style.number(target)), TEXT_X, -84,
         Style.TEXT, Style.BRASS_LIGHT).withShadow();
     for (Label l : List.of(this.kicker, this.name, this.twist, this.tribute)) {
       l.onLayer(Layer.UI);

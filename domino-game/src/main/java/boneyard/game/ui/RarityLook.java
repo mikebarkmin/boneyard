@@ -48,7 +48,7 @@ public final class RarityLook {
       return;
     }
     Shader shader = icon.getShaders().add("shine", Assets.SHADER_SHINE);
-    shader.set("tint", color(rarity));
+    shader.set("shineColor", color(rarity));
     // icons side by side take turns instead of flashing together
     shader.set("offset", (shines++ * 0.37) % 1.0);
   }

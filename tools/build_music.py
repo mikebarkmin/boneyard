@@ -8,8 +8,9 @@ and wildlife sit under the outdoor music, with a quiet hearth in the studio. Eve
 seamless loop: the reverb tail is wrapped round to the start.
 
     python3 tools/build_music.py            # writes the .ogg files (needs numpy, scipy, ffmpeg)
-    python3 tools/build_music.py --bosses-only # individual boss themes and all rage tracks
+    python3 tools/build_music.py --bosses-only # individual boss themes, rage tracks and the King's final form
     python3 tools/build_music.py --rage-only   # compose only the eleven rage tracks
+    python3 tools/build_music.py --final-only  # compose only boss_king_final.ogg
 
 Tracks (the game picks one per screen, see Music.java):
   title    the Boneyard theme: bone xylophone over an organ, a bell and a choir
@@ -18,6 +19,7 @@ Tracks (the game picks one per screen, see Music.java):
   boss     fallback for a boss without a theme
   boss_*   a theme for each boss, keyed by its game ID
   *_rage   second-phase arrangements in the original key, 18 % faster with drums and pulsing bass
+  boss_king_final   the King's third phase, with choir, organ and double-time percussion
 """
 import argparse
 from contextvars import ContextVar
@@ -101,7 +103,7 @@ def organ(freqs, seconds):
     return y * trem * adsr(len(t), 0.08, 0.4) / len(freqs)
 
 
-def choir(freqs, seconds):
+def choir(freqs, seconds, *, attack=0.9, release=1.2):
     """'Ooh': partials shaped by two vowel formants, a gentle vibrato."""
     rng = INSTRUMENT_RNG.get()
     t = t_of(seconds)
@@ -113,7 +115,7 @@ def choir(freqs, seconds):
             fn = f * n
             formant = np.exp(-((fn - 380) / 160) ** 2) + 0.5 * np.exp(-((fn - 800) / 220) ** 2) + 0.05
             y += np.sin(phase * n) * formant
-    return y * adsr(len(t), 0.9, min(1.2, seconds / 2)) / len(freqs)
+    return y * adsr(len(t), attack, min(release, seconds / 2)) / len(freqs)
 
 
 def bone(freq, seconds=0.9):
@@ -740,12 +742,104 @@ def rage_variants():
             INSTRUMENT_RNG.reset(token)
 
 
+def king_timpani(freq, seconds):
+    t = t_of(seconds)
+    phase = 2 * np.pi * freq * (t + 0.006 * (1 - np.exp(-t / 0.025)))
+    body = np.sin(phase) * np.exp(-t / 0.32)
+    body += 0.42 * np.sin(phase * 1.51) * np.exp(-t / 0.18)
+    body += 0.22 * np.sin(phase * 2.14) * np.exp(-t / 0.10)
+    return body * adsr(len(t), 0.005, 0.14)
+
+
+def king_final():
+    theme = BOSS_THEMES["king"]
+    phrase = len(theme.chords)
+    chords = theme.chords * 4
+    track = Track(theme.bpm * RAGE_TEMPO * 1.09, len(chords) * theme.meter)
+
+    def lead_organ(freq, seconds):
+        return organ([freq, 2 * freq], seconds)
+
+    def lead_choir(freq, seconds):
+        return choir([freq / 2, freq], seconds, attack=0.055, release=0.18)
+
+    for pass_index in range(4):
+        last = pass_index == 3
+        notes = theme.motif[:-1] + (theme.ending,) if last else theme.motif
+        start = pass_index * phrase
+        melody(track, notes, start, theme.meter, lead_organ, 0.52, -0.15, length=0.28)
+        melody(track, notes, start, theme.meter, lead_choir, 0.66 if last else 0.55, 0.20, length=0.16)
+
+    for bar, chord in enumerate(chords):
+        start = bar * theme.meter
+        cadence = bar - (len(chords) - phrase)
+        swell = max(0, cadence)
+        root, fifth, *upper = [hz(note) for note in CHORDS[chord]]
+        span = track.seconds(theme.meter)
+        # Split the choir into low and high voices, moving the upper voices up in the cadence.
+        alto, tenor = upper[2], upper[1]
+        high_voices = [tenor * (2 if swell >= 2 else 1), alto, 2 * alto]
+        track.add(choir([fifth, *upper[:2]], span + 0.48, attack=0.29, release=0.50),
+                  start, 0.31, -0.58)
+        track.add(choir(high_voices, span + 0.50, attack=0.36, release=0.55),
+                  start, 0.35 + 0.05 * swell, 0.56)
+        track.add(bell(root * 2, 2.8), start, 0.24 if bar % phrase == 0 else 0.15, -0.24)
+
+        # A sustained pedal leads into rising chord tones. The last phrase ascends A-C-D-E.
+        pedal = hz(("A1", "C2", "D2", "E2")[cadence]) if cadence >= 0 else root / 2
+        track.add(bass(pedal, track.seconds(3.55), sustain=True), start, 0.46)
+        pickup = hz("G#2") if chord == "E" else max(root, fifth)
+        track.add(bass(pickup, track.seconds(0.58)), start + 3.5, 0.30)
+
+        for beat in (0, 2):
+            track.add(king_timpani(max(48, root), track.seconds(1.5)), start + beat,
+                      (0.56 if beat == 0 else 0.37) + 0.04 * swell)
+
+        for step in range(8):
+            beat = step / 2
+            accented = step % 4 == 0
+            pan = -0.25 if step % 2 == 0 else 0.25
+            track.add(rage_tom(47 if accented else 58 + 3 * (step % 4), track.seconds(0.53)),
+                      start + beat, (0.43 if accented else 0.26) + 0.03 * swell, pan)
+            backbeat = step % 4 == 2
+            rattle_at = start + beat + (0 if backbeat else 0.25)
+            track.add(rage_rim(), rattle_at, 0.42 if backbeat else 0.17, -pan)
+            if backbeat:
+                track.add(rage_rim(), rattle_at + 0.024, 0.24, 0.35)
+
+        if cadence >= 0:
+            # Start the rising drum roll earlier each bar and leave its resolution on beat one.
+            for step in range(7 - swell, 8):
+                beat = step / 2 + 0.25
+                track.add(rage_tom(51 + 4 * step, track.seconds(0.48)), start + beat,
+                          0.22 + 0.035 * step, (-1) ** step * 0.45)
+        if cadence == phrase - 1:
+            track.add(organ([hz("B4"), hz("G#5"), hz("E6")], track.seconds(2.15)),
+                      start + 2, 0.38, 0.33)
+
+    return track.render(2.1, 0.24)
+
+
+def save_king_final():
+    token = INSTRUMENT_RNG.set(np.random.default_rng([11, *b"king_final"]))
+    try:
+        save("boss_king_final", king_final(), peak=0.60)
+    finally:
+        INSTRUMENT_RNG.reset(token)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bosses-only", action="store_true", help="regenerate the individual boss themes and all rage tracks")
-    parser.add_argument("--rage-only", action="store_true", help="compose only the eleven rage tracks")
+    parser.add_argument("--bosses-only", action="store_true",
+                        help="regenerate the individual boss themes, rage tracks and the King's final form")
+    single_stage = parser.add_mutually_exclusive_group()
+    single_stage.add_argument("--rage-only", action="store_true", help="compose only the eleven rage tracks")
+    single_stage.add_argument("--final-only", action="store_true", help="compose only boss_king_final.ogg")
     args = parser.parse_args()
     os.makedirs(OUT, exist_ok=True)
+    if args.final_only:
+        save_king_final()
+        return
     if args.rage_only:
         rage_variants()
         return
@@ -759,6 +853,7 @@ def main():
         for name, make in (("title", title), ("crypt", crypt), ("studio", studio), ("boss", boss)):
             save(name, make())
     rage_variants()
+    save_king_final()
 
 
 if __name__ == "__main__":

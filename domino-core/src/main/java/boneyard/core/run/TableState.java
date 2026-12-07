@@ -342,7 +342,7 @@ public final class TableState implements Serializable {
       this.rewardSeals(beaten);
     }
     // after the seals: a stone on an old seal still breaks it
-    if (this.boss() != null && this.phase < Boss.LINES && this.score >= this.target()) {
+    if (this.boss() != null && this.phase < this.boss().lines() && this.score >= this.target()) {
       // the boss's first line: the score starts again from nothing, the boss rages
       this.phase++;
       this.score = 0;

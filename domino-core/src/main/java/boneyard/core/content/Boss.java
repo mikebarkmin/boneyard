@@ -36,7 +36,7 @@ import java.util.Map;
  *   <li><b>Two lines.</b> A boss table has its score line twice. Reaching it the first time
  *       empties the score (what the play scored beyond the line is lost, so one huge play cannot end
  *       the fight), the player gets one more play, and the boss rages: its moves change twice as
- *       many cells, and three fresh seals lie on the grid. Reaching the line again beats it.
+ *       many cells, and one more seal joins those still unbroken. Reaching the line again beats it.
  * </ul>
  */
 public abstract class Boss implements Effect, Serializable {
@@ -46,8 +46,13 @@ public abstract class Boss implements Effect, Serializable {
   /** The seals on the grid at the start of a boss table. */
   public static final int SEALS = 3;
 
-  /** The score lines of a boss table: the first brings the boss to rage, the second beats it. */
-  public static final int LINES = 2;
+  /** Seals laid on top of those left when the boss enters a new stage. */
+  public static final int NEW_STAGE_SEALS = 1;
+
+  /** @return the score lines of this boss's table: the first brings it to rage, the last beats it */
+  public int lines() {
+    return 2;
+  }
 
   /** Souls for every broken seal. */
   public static final int SEAL_SOULS = 1;
@@ -191,7 +196,7 @@ public abstract class Boss implements Effect, Serializable {
     this.enraged = false;
     this.broken = false;
     this.lastTurn = Turn.NONE;
-    this.laySeals(table);
+    this.laySeals(table, SEALS);
     this.threat = new ArrayList<>(this.moves() ? this.plan(table, this.nextMoveSize()) : List.of());
   }
 
@@ -255,15 +260,15 @@ public abstract class Boss implements Effect, Serializable {
   }
 
   /**
-   * The first score line is reached: the boss rages from now on, and three fresh seals replace
-   * what is left of the old ones (a boss beaten by its seals stays beaten). Called by the table.
+   * A score line is reached: the boss rages from now on, and one more seal joins those still
+   * unbroken, so seals broken before still count (a boss beaten by its seals stays beaten).
+   * Called by the table.
    */
   public void enterSecondPhase(TableState table) {
     this.enraged = true;
     this.phaseChange = true;
     if (!this.broken && this.seals != null) {
-      this.seals.clear();
-      this.laySeals(table);
+      this.laySeals(table, NEW_STAGE_SEALS);
     }
   }
 
@@ -305,8 +310,18 @@ public abstract class Boss implements Effect, Serializable {
     return changed;
   }
 
-  /** Three seals on plain free cells, at least three steps apart where the grid allows. */
-  private void laySeals(TableState table) {
+  /** @return the seals laid so far: broken or not, the ones there are to break in this fight */
+  public int sealsLaid() {
+    return this.sealsBroken + (this.seals == null ? 0 : this.seals.size());
+  }
+
+  /** @return the most seals the fight can have: the first ones and one more for each new stage */
+  public int maxSeals() {
+    return SEALS + (this.lines() - 1) * NEW_STAGE_SEALS;
+  }
+
+  /** More seals on plain free cells, at least three steps apart (from each other) where the grid allows. */
+  private void laySeals(TableState table, int count) {
     Grid grid = table.grid();
     List<Pos> free = new ArrayList<>();
     for (Pos p : grid.positions()) {
@@ -316,10 +331,11 @@ public abstract class Boss implements Effect, Serializable {
       }
     }
     Collections.shuffle(free, table.random());
-    for (int gap = 3; gap >= 0 && this.seals.size() < SEALS; gap--) {
+    int want = this.seals.size() + count;
+    for (int gap = 3; gap >= 0 && this.seals.size() < want; gap--) {
       final int minGap = gap;
       for (Pos p : free) {
-        if (this.seals.size() < SEALS && !this.seals.contains(p)
+        if (this.seals.size() < want && !this.seals.contains(p)
             && this.seals.stream().allMatch(s -> distance(s, p) >= minGap)) {
           this.seals.add(p);
         }

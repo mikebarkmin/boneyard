@@ -124,7 +124,7 @@ public class TableChoiceStage extends BaseStage {
     this.add(new Label(I18n.t("table.target"), x - 50, y - 56, Style.TEXT, Style.MUTED));
     // a boss table has its line twice
     String target = Style.number(offer.target());
-    this.add(new Label(boss != null ? I18n.t("choice.target.boss", Boss.LINES, target) : target, x - 50, y - 79,
+    this.add(new Label(boss != null ? I18n.t("choice.target.boss", boss.lines(), target) : target, x - 50, y - 79,
         Style.TEXT_BIG, Style.BRASS)
         .fitWidth(88));
     this.add(new Label(I18n.t("choice.reward"), x + 50, y - 56, Style.TEXT, Style.MUTED));
