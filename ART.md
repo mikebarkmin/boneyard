@@ -127,8 +127,10 @@ run it again; everything else is Kenney's sounds inside Scratch for Java.
 
 ## Music
 
-The four looping tracks (`assets/music/*.ogg`: title, crypt, studio, boss) are composed and
-synthesized by `tools/build_music.py`: the notes are written in the script (one string per bar,
+The looping tracks in `assets/music/*.ogg` are composed and synthesized by
+`tools/build_music.py`. Each boss uses `boss_<id>.ogg` on its plot and relic screen, with
+`boss.ogg` as a fallback. Run `python3 tools/build_music.py --bosses-only` to rebuild the
+individual themes. The notes are written in the script (one string per bar,
 `"E5:1 C5:.5 -:.5"`), the instruments are made of partials, plucked strings (Karplus-Strong) and
 noise, with a stone-room reverb whose tail wraps round so every track loops without a seam. Keep
 new music in A minor: the scoring sounds climb the A minor pentatonic over it. `Music.java` picks

@@ -1,5 +1,7 @@
 package boneyard.core.model;
 
+import java.io.Serializable;
+
 /**
  * A move: put a stone on two neighbouring cells.
  *
@@ -14,7 +16,7 @@ package boneyard.core.model;
  * @param endValue the number counted on the existing end at this joint, or 0 for the first stone
  */
 public record Placement(Stone stone, OpenEnd end, Pos first, Pos second, int firstValue, int secondValue,
-    JoinKind join, boolean firstIsTop, int endValue) {
+    JoinKind join, boolean firstIsTop, int endValue) implements Serializable {
 
   /** A placement with fixed pip values, such as a predefined board position. */
   public Placement(Stone stone, OpenEnd end, Pos first, Pos second, int firstValue, int secondValue, JoinKind join) {

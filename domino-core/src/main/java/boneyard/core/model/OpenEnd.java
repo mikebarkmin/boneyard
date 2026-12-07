@@ -1,7 +1,9 @@
 package boneyard.core.model;
 
+import java.io.Serializable;
+
 /** A stone half on the grid that new stones can attach to. */
-public record OpenEnd(Pos pos, int value, PlacedStone owner) {
+public record OpenEnd(Pos pos, int value, PlacedStone owner) implements Serializable {
 
   /** The highest value this end may count before checking its cells' restrictions. */
   public int maxValue() {

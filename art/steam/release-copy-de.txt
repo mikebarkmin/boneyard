@@ -1,0 +1,40 @@
+BONEYARD — DEUTSCHE TEXTE FÜR DEN STEAM-RELEASE
+
+SHOPSEITE — KURZBESCHREIBUNG
+
+Ein Domino-Roguelike für Einzelspieler auf einem Friedhof in Pixeloptik. Lege Steine an, bilde Muster und steigere dein Mult, um den Tribut jeder Grabstätte aufzubringen. Verzaubere deine Steine, verschmilz Talismane und stell dich zehn Gruftbossen.
+
+SHOPSEITE — INFOS ZUM SPIEL
+
+Jede Grabstätte fordert einen Tribut. Lege die Dominosteine aus deiner Hand aufs Brett und erreiche das Punkteziel, bevor deine Züge aufgebraucht sind. Kämpfe dich durch acht Grüfte bis zum Knochenkönig.
+
+[h2]Hol mehr aus deinen Steinen heraus[/h2]
+Lege bis zu drei Dominosteine pro Zug. Lass die offenen Enden ein Vielfaches von fünf ergeben, verzweige das Brett mit einem Pasch oder lege drei Steine zu einer Kette. Mehrere Muster können im selben Zug punkten. Du kannst auch ungleiche Augenzahlen verbinden. Jede Bruchstelle halbiert das Mult für diesen Zug.
+
+[h2]Stell deinen eigenen Beutel zusammen[/h2]
+Gib bei Ossa, der Knochenritzerin, Seelen aus, um einzelne Steine zu verzaubern und deine Lieblingsmuster aufzuwerten. Kauf einen Talisman doppelt, damit beide zu einer stärkeren Stufe verschmelzen. Du kannst eine Reliquie tragen und nach einem Boss entscheiden, ob du sie behältst oder gegen eine neue tauschst.
+
+[h2]Passe dich an, je tiefer du gräbst[/h2]
+Wähle deine nächste Grabstätte, geh bei Begegnungen auf dem Friedhof Risiken ein und stell dich zehn Bossen mit eigenen Regeln und eigener Musik. Der Maurer zieht Wände durchs Raster. Beim Matador müssen die Augenzahlen an einer Verbindung zusammen sieben ergeben.
+
+Schalte neue Startbeutel frei und wage dich in schwierigere Tiefen. Bei der Tagesgrabung spielen alle denselben Lauf. Hast du den Knochenkönig besiegt, kannst du im Endlosmodus deinen Rekord weiter steigern.
+
+VERÖFFENTLICHUNGSANKÜNDIGUNG — TITEL
+
+Boneyard ist jetzt erhältlich
+
+VERÖFFENTLICHUNGSANKÜNDIGUNG — ZUSAMMENFASSUNG
+
+Kombiniere Dominosteine, lass sie bei der Knochenritzerin verzaubern und stell dich dem Knochenkönig. Boneyard ist jetzt auf Steam erhältlich.
+
+VERÖFFENTLICHUNGSANKÜNDIGUNG — TEXT
+
+Boneyard ist jetzt auf Steam erhältlich.
+
+Schnapp dir einen Beutel Dominosteine und ab auf den Friedhof. Jede Grabstätte fordert einen Tribut, und dafür bleiben dir nur wenige Züge. Lass deine offenen Enden gemeinsam punkten und gib die verdienten Seelen bei Ossa aus, um deinen Beutel auf die nächste Gruft vorzubereiten.
+
+Wenn du den Knochenkönig besiegt hast, kannst du im Endlosmodus weitergraben oder die Tagesgrabung ausprobieren, bei der alle denselben Lauf spielen. Wenn ein Talisman oder eine Reliquie zu einer überraschenden Kombination führt, teil sie in der Steam-Community.
+
+INHALTSFRAGEBOGEN — VORAB ERSTELLTE KI-INHALTE
+
+Bei der Entwicklung von Boneyard kam generative KI für einige Pixelgrafiken zum Einsatz, darunter Hintergründe, Figurenporträts und Gegenstandssymbole. Diese Bilder wurden an die Farbpalette des Spiels angepasst und sind als feste Grafiken im Spiel enthalten.

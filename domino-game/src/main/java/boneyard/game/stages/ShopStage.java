@@ -11,6 +11,7 @@ import boneyard.core.scoring.Pattern;
 import boneyard.game.Assets;
 import boneyard.game.I18n;
 import boneyard.game.Names;
+import boneyard.game.RunSave;
 import boneyard.game.Session;
 import boneyard.game.Sfx;
 import boneyard.game.Style;
@@ -26,6 +27,7 @@ import boneyard.game.view.BoardStyle;
 import boneyard.game.view.StoneSprite;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import org.openpatch.scratch.KeyCode;
 import org.openpatch.scratch.Sprite;
 import org.openpatch.scratch.Text;
@@ -60,10 +62,20 @@ public class ShopStage extends BaseStage {
   private final UiButton level;
 
   public ShopStage(RunState run) {
+    this(run, run.openShop());
+  }
+
+  static Supplier<ShopStage> enter(RunState run) {
+    Shop shop = run.openShop();
+    RunSave.save(run, shop);
+    return () -> new ShopStage(run, shop);
+  }
+
+  ShopStage(RunState run, Shop shop) {
     super();
     boneyard.game.Music.play(boneyard.game.Music.STUDIO);
     this.run = run;
-    this.shop = run.openShop();
+    this.shop = shop;
     this.background.setStyle(BoardStyle.STUDIO);
     this.fx.relicAura(BoardStyle.ofRelic(run.relic()));
     // the bone artist herself: portrait, name and a greeting (a different one each visit)
@@ -97,6 +109,7 @@ public class ShopStage extends BaseStage {
     IconSlot relic = new IconSlot(this.tooltip, rx + 38, 53);
     HouseRule held = run.relic();
     relic.setIcon(held == null ? null : Assets.rule(held.id()));
+    relic.setTier(held == null ? 0 : held.tier());
     relic.setInfo(held == null ? I18n.t("relic.slot") : I18n.t("relic.kind") + ": " + Names.rule(held),
         held == null ? I18n.t("relic.slot.tip") : Names.ruleDesc(held));
     relic.setTransparency(held == null ? 60 : 0);
@@ -137,14 +150,17 @@ public class ShopStage extends BaseStage {
     this.run.advance();
     if (this.run.event() != null) {
       // something waits on the way
+      RunSave.save(this.run, RunSave.Phase.EVENT);
       this.go(() -> new EventStage(this.run));
     } else {
+      RunSave.save(this.run, RunSave.Phase.CHOICE);
       this.go(() -> new TableChoiceStage(this.run));
     }
   }
 
   private void reroll() {
     if (this.shop.reroll()) {
+      this.save();
       Sfx.play(this, Sfx.SHUFFLE, 80);
       this.refresh();
     } else {
@@ -157,6 +173,7 @@ public class ShopStage extends BaseStage {
       return;
     }
     this.shop.sellRule(this.run.rules().get(index));
+    this.save();
     Sfx.play(this, Sfx.COIN, 90);
     this.refresh();
   }
@@ -175,6 +192,7 @@ public class ShopStage extends BaseStage {
           .fitWidth(200));
       UiButton up = o.add(new UiButton("", 172, y, 120, 20, "button_green", () -> {
         if (this.shop.levelUp(p)) {
+          this.save();
           Sfx.play(this, Sfx.BUY, 90);
           this.refresh();
           this.openLevels();
@@ -197,6 +215,7 @@ public class ShopStage extends BaseStage {
     }
     BagOverlay.show(this, this.openOverlay(BagOverlay.WIDTH, BagOverlay.HEIGHT), this.run, null, stone -> {
       this.shop.removeStone(stone);
+      this.save();
       Sfx.play(this, Sfx.WALL, 90);
       this.closeOverlay();
       this.refresh();
@@ -212,6 +231,7 @@ public class ShopStage extends BaseStage {
       Sfx.play(this, Sfx.DENY, 60);
       return;
     }
+    this.save();
     this.bought(x, y);
     if (item instanceof ShopItem.RuleItem r) {
       Session.profile.seenRules.add(r.rule().id());
@@ -228,6 +248,7 @@ public class ShopStage extends BaseStage {
     String title = I18n.t("bag.pick.enchant", Names.inlay(item.inlay()));
     BagOverlay.show(this, this.openOverlay(BagOverlay.WIDTH, BagOverlay.HEIGHT), this.run, null, title, stone -> {
       if (this.shop.enchant(item, stone)) {
+        this.save();
         this.closeOverlay();
         this.bought(x, y);
         Sfx.play(this, Sfx.GLASS, 70);
@@ -321,11 +342,16 @@ public class ShopStage extends BaseStage {
         this.sprite(new LockToggle(this.tooltip, CARD_SPOTS[i][0] + 45, CARD_SPOTS[i][1] + 28, held,
             I18n.t(held ? "shop.hold.on" : "shop.hold.off"), I18n.t("shop.hold.tip"), () -> {
               this.shop.toggleHold(spot);
+              this.save();
               Sfx.play(this, Sfx.PICK, 60);
               this.drawCards();
             }));
       }
     }
+  }
+
+  private void save() {
+    RunSave.save(this.run, this.shop);
   }
 
   private <T extends Sprite> T sprite(T s) {

@@ -17,14 +17,18 @@ public final class Builds {
 
   public static final Map<String, List<String>> FAMILIES = Map.of(
       "fives", List.of("muggins", "all_threes", "hungry_grave", "even_keel", "lucky_seven", "tally_marks"),
-      "bergen", List.of("mourners", "sniff", "double_trouble", "snake_eyes", "grave_choir", "heavy_hand"),
+      "bergen", List.of("mourners", "sniff", "double_trouble", "snake_eyes", "grave_choir", "heavy_hand",
+          "mourning_bell"),
       "chain", List.of("funeral_procession", "long_arm", "domino_effect", "corner_stone", "edge_runner",
-          "heavy_hand"),
+          "heavy_hand", "forked_path"),
       "xmult", List.of("grave_choir", "ossuary", "clockwork", "last_call", "lucky_seven", "double_trouble"),
       "matador", List.of("seventh_seal", "matador_code", "sniff", "high_roller", "odd_fellow", "domino_effect"),
       "stones", List.of("reliquary", "boneyard_rat", "high_roller", "odd_fellow", "tally_marks", "sniff"),
-      "spinner", List.of("crossroads", "paupers_grave", "sniff", "double_trouble", "corner_stone", "edge_runner"),
-      "plain", List.of("bare_bones", "domino_effect", "tally_marks", "high_roller", "odd_fellow", "long_arm"));
+      "spinner", List.of("crossroads", "paupers_grave", "sniff", "double_trouble", "corner_stone", "edge_runner",
+          "forked_path", "mourning_bell"),
+      "plain", List.of("bare_bones", "domino_effect", "tally_marks", "high_roller", "odd_fellow", "long_arm"),
+      "blank", List.of("blank_sigil", "snake_eyes", "mourning_bell", "mourners"),
+      "burial", List.of("grave_sifter", "boneyard_rat", "paupers_grave"));
 
   private Builds() {}
 

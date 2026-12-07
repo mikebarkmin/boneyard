@@ -1,10 +1,11 @@
 package boneyard.core.model;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
 /** A cell position on the grid: column x, row y (row 0 is the top row). */
-public record Pos(int x, int y) {
+public record Pos(int x, int y) implements Serializable {
 
   public Pos step(Dir dir) {
     return new Pos(this.x + dir.dx, this.y + dir.dy);

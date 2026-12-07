@@ -7,16 +7,21 @@ of the scoring sounds, so a combo's rising notes always fit the music under it. 
 seamless loop: the reverb tail is wrapped round to the start.
 
     python3 tools/build_music.py            # writes the .ogg files (needs numpy, scipy, ffmpeg)
+    python3 tools/build_music.py --bosses-only
 
 Tracks (the game picks one per screen, see Music.java):
   title    the Boneyard theme: bone xylophone over an organ, a bell and a choir
   crypt    the plots: calm and sparse, room for the scoring sounds
   studio   Ossa's studio: a waltz on harp and music box
-  boss     a boss plot: heartbeat drum, creeping bass, choir and bells
+  boss     fallback for a boss without a theme
+  boss_*   a theme for each boss, keyed by its game ID
 """
+import argparse
+from dataclasses import dataclass
 import os
 import subprocess
 import tempfile
+from typing import Callable
 import wave
 
 import numpy as np
@@ -340,10 +345,139 @@ def boss():
     return tr.render(2.4, 0.3)
 
 
+@dataclass(frozen=True)
+class BossTheme:
+    bpm: int
+    meter: int
+    chords: tuple[str, ...]
+    motif: tuple[str, ...]
+    lead: Callable[[float], np.ndarray]
+    backing: Callable[[list[float], float], np.ndarray]
+    bass_beats: tuple[float, ...]
+    accents: tuple[float, ...]
+    percussion: Callable[[], np.ndarray]
+
+
+BOSS_THEMES = {
+    # Squared-off mallet phrases and the scrape of a chisel.
+    "mason": BossTheme(
+        79, 4, ("Am", "Dm", "F", "E"),
+        ("A4:1 A4:.5 C5:.5 E5:1 -:1", "D5:1 -:.5 A4:.5 F4:2",
+         "F4:1 A4:1 C5:1 A4:1", "B4:1 G#4:1 E4:2"),
+        bone, organ, (0, 2.5), (1, 2, 3.5), tick,
+    ),
+    # A ticking ledger clock and a hurried music-box figure in five.
+    "accountant": BossTheme(
+        112, 5, ("Am", "C", "Dm", "E"),
+        ("A4:.5 E5:.5 C5:.5 E5:.5 A5:1 E5:1 C5:1",
+         "G4:.5 C5:.5 E5:.5 G5:.5 E5:1 D5:1 C5:1",
+         "A4:.5 D5:.5 F5:.5 A5:.5 F5:1 E5:1 D5:1",
+         "B4:.5 E5:.5 G#5:.5 E5:.5 B4:1 G#4:1 E4:1"),
+        music_box, pad, (0, 2, 4), (0.5, 1.5, 2.5, 3.5, 4.5), tick,
+    ),
+    # A fast, plucked 3+3 figure with a low heel-stomp.
+    "matador": BossTheme(
+        124, 6, ("Am", "G", "F", "E"),
+        ("A4:1 C5:1 E5:1 A5:1 E5:1 C5:1", "B4:1 D5:1 G5:2 D5:1 B4:1",
+         "A4:1 C5:1 F5:1 C6:1 F5:1 A4:1", "G#4:1 B4:1 E5:2 B4:1 G#4:1"),
+        lambda f: pluck(f, 1.1, 0.85), organ, (0, 3), (0, 2, 3, 5), lambda: drum(0.35, 83),
+    ),
+    # Plainchant with measured, isolated bells.
+    "purist": BossTheme(
+        68, 3, ("Am", "Am", "Dm", "E"),
+        ("E4:3", "A4:2 C5:1", "A4:1 F4:2", "G#4:1 E4:2"),
+        lambda f: choir([f], 2.3), organ, (0,), (0,), lambda: bell(hz("A2"), 2.0),
+    ),
+    # High frozen chimes with long gaps and a soft, wide pad.
+    "frost": BossTheme(
+        76, 4, ("Am", "F", "C", "G"),
+        ("E6:1 A5:1 -:2", "-:1 C6:.5 A5:.5 F5:2",
+         "G5:1 E6:1 C6:2", "D6:1 B5:1 -:2"),
+        music_box, pad, (0,), (), tick,
+    ),
+    # A greedy little low-register waltz with loose metallic rattling.
+    "hoarder": BossTheme(
+        107, 3, ("Am", "F", "Dm", "E"),
+        ("A3:.5 C4:.5 E4:1 G4:1", "F3:1 A3:.5 C4:.5 F4:1",
+         "D4:.5 F4:.5 A4:1 F4:1", "E4:1 G#3:.5 B3:.5 E4:1"),
+        lambda f: pluck(f, 1.0, 0.45), pad, (0, 1.5), (1, 1.25, 2.5), lambda: bell(hz("E5"), 0.25),
+    ),
+    # Four notes in a mirror, with an off-center pulse.
+    "mirror": BossTheme(
+        90, 4, ("Am", "C", "C", "Am"),
+        ("A4:1 C5:1 E5:1 G5:1", "C5:1 E5:1 G5:1 B5:1",
+         "B5:1 G5:1 E5:1 C5:1", "G5:1 E5:1 C5:1 A4:1"),
+        lambda f: bell(f, 1.5), choir, (0.5, 2.5), (3.5,), lambda: drum(0.4, 52),
+    ),
+    # A swung bone-xylophone hustle with walking bass.
+    "gambler": BossTheme(
+        119, 4, ("Am", "Dm", "F", "E"),
+        ("-:.67 A4:.33 C5:.67 E5:.33 G5:1 E5:1", "F5:.67 A5:.33 F5:1 D5:.67 C5:.33 A4:1",
+         "C5:1 -:.67 A4:.33 F4:.67 A4:.33 C5:1", "B4:.67 G#4:.33 E4:1 -:.67 G#4:.33 B4:1"),
+        bone, pad, (0, 1, 2, 3), (1, 2.67, 3), tick,
+    ),
+    # An unsteady seven-beat floor, falling notes and subsiding stone.
+    "collapse": BossTheme(
+        115, 7, ("Am", "Dm", "Am", "E"),
+        ("E4:1 C4:1 A3:1 -:2 E3:2", "F4:1 D4:1 A3:1 -:2 D3:2",
+         "C4:1 B3:1 A3:1 -:2 E3:2", "B3:1 G#3:1 E3:1 -:2 E3:2"),
+        lambda f: bell(f, 1.2), pad, (0, 3, 5), (0, 3, 3.25, 5), lambda: drum(0.7, 42),
+    ),
+    # A processional organ quotes the game's title theme over a funeral bell.
+    "king": BossTheme(
+        84, 4, ("Am", "F", "Dm", "E"),
+        ("A4:1 C5:.5 E5:.5 A5:1.5 G5:.5", "F5:1 E5:.5 C5:.5 A4:2",
+         "D5:1 F5:.5 A5:.5 G5:1 F5:1", "E5:1.5 D5:.5 B4:1 G#4:1"),
+        lambda f: organ([f], 1.3), choir, (0, 1.5, 2, 3.5), (0, 2), lambda: drum(0.7, 48),
+    ),
+}
+
+
+def boss_theme(theme):
+    """Three passes of a four-bar phrase: statement, low answer, fuller reprise."""
+    track = Track(theme.bpm, 12 * theme.meter)
+    for bar, chord in enumerate(theme.chords * 3):
+        start = bar * theme.meter
+        root, fifth, *upper = [hz(note) for note in CHORDS[chord]]
+        backing = theme.backing(upper, track.seconds(theme.meter) + 0.8)
+        track.add(backing, start, 0.28 if bar < 8 else 0.38, -0.24)
+        for i, beat in enumerate(theme.bass_beats):
+            pitch = fifth if i % 2 else root
+            track.add(bass(pitch, track.seconds(0.8)), start + beat, 0.27 if i == 0 else 0.19)
+        for i, beat in enumerate(theme.accents):
+            hit = theme.percussion()
+            attack = int(RATE * 0.004)
+            hit[:attack] *= np.linspace(0, 1, attack)
+            track.add(hit, start + beat, 0.26 if i == 0 else 0.13, (-1) ** i * 0.2)
+
+    melody(track, theme.motif, 0, theme.meter, theme.lead, 0.37, 0.12)
+    melody(track, theme.motif, 4, theme.meter, theme.lead, 0.25, -0.3, octave=-1)
+    melody(track, theme.motif, 8, theme.meter, theme.lead, 0.40, 0.12)
+    for bar in (8, 10):
+        root = hz(CHORDS[theme.chords[bar % 4]][0])
+        track.add(bell(root, 2.0), bar * theme.meter, 0.12, -0.18)
+    audio = track.render(2.4, 0.27)
+    # Taper the boundary briefly so independent Vorbis frames do not click on restart.
+    taper = np.linspace(0, 1, int(RATE * 0.005))[:, None]
+    audio[:len(taper)] *= taper
+    audio[-len(taper):] *= taper[::-1]
+    return audio
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bosses-only", action="store_true", help="regenerate only the individual boss themes")
+    args = parser.parse_args()
     os.makedirs(OUT, exist_ok=True)
-    for name, make in (("title", title), ("crypt", crypt), ("studio", studio), ("boss", boss)):
-        save(name, make())
+    # Compose the boss themes before any other track so selective regeneration uses the same RNG.
+    # Save and restore the state so the existing tracks retain their original rendering.
+    original_state = RNG.bit_generator.state
+    for name, theme in BOSS_THEMES.items():
+        save("boss_" + name, boss_theme(theme), peak=0.56)
+    RNG.bit_generator.state = original_state
+    if not args.bosses_only:
+        for name, make in (("title", title), ("crypt", crypt), ("studio", studio), ("boss", boss)):
+            save(name, make())
 
 
 if __name__ == "__main__":

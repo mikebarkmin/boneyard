@@ -13,6 +13,7 @@ import boneyard.core.run.ShopItem.RuleItem;
 import boneyard.core.run.ShopItem.StoneItem;
 import boneyard.core.run.ShopItem.ToolItem;
 import boneyard.core.scoring.Pattern;
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -28,7 +29,9 @@ import java.util.Set;
  * <p>Enchantments are the studio's heart: the player picks which stone of the bag gets one
  * ({@link #enchant}), so a bag can be built on purpose instead of hoping for a lucky stone.
  */
-public final class Shop {
+public final class Shop implements Serializable {
+
+  private static final long serialVersionUID = 1L;
 
   public static final int REMOVE_PRICE = 3;
   public static final int FIRST_REROLL_PRICE = 2;

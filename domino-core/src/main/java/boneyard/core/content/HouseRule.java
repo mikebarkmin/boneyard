@@ -1,5 +1,7 @@
 package boneyard.core.content;
 
+import java.io.Serializable;
+
 /**
  * A permanent rule change the player owns (up to five at once). Each rule is one small class in
  * {@code boneyard.core.content.rules}; names and descriptions live in the game's message files
@@ -10,7 +12,9 @@ package boneyard.core.content;
  * charms also grow a little each time their pattern scores, faster on a higher tier; a merge keeps
  * the growth of both.
  */
-public abstract class HouseRule implements Effect {
+public abstract class HouseRule implements Effect, Serializable {
+
+  private static final long serialVersionUID = 1L;
 
   /** The highest tier. */
   public static final int MAX_TIER = 4;

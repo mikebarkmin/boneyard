@@ -66,5 +66,12 @@ public record Strategy(String name, List<String> charms, Set<Pattern> sheets, Se
       charms("plain"),
       Set.of(Pattern.FIVES, Pattern.CHAIN), Set.of());
 
-  public static final List<Strategy> ALL = List.of(FIVES, BERGEN, CHAIN, XMULT, MATADOR, STONES, SPINNER, PLAIN);
+  public static final Strategy BLANK = new Strategy("blank",
+      charms("blank"), Set.of(Pattern.BLANK_WALL, Pattern.BERGEN, Pattern.LOCK), Set.of(Inlay.WILD));
+
+  public static final Strategy BURIAL = new Strategy("burial",
+      charms("burial"), Set.of(Pattern.BERGEN, Pattern.SPINNER), Set.of(Inlay.IRON, Inlay.LUCKY));
+
+  public static final List<Strategy> ALL = List.of(FIVES, BERGEN, CHAIN, XMULT, MATADOR, STONES, SPINNER, PLAIN,
+      BLANK, BURIAL);
 }

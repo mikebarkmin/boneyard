@@ -1,7 +1,11 @@
 package boneyard.core.run;
 
+import java.io.Serializable;
+
 /** Numbers about a run, for the end screen and for achievements. */
-public final class RunStats {
+public final class RunStats implements Serializable {
+
+  private static final long serialVersionUID = 1L;
 
   private int tablesWon;
   private int bossesBeaten;

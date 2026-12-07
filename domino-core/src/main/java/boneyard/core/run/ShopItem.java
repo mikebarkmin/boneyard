@@ -6,12 +6,13 @@ import boneyard.core.model.CellType;
 import boneyard.core.model.Inlay;
 import boneyard.core.model.Stone;
 import boneyard.core.scoring.Pattern;
+import java.io.Serializable;
 
 /**
  * Something for sale in the shop, the bone artist's studio. The game shows house rules as charms
  * and pattern booklets as flash sheets (a tattooist's design sheets); the code keeps the plain names.
  */
-public sealed interface ShopItem {
+public sealed interface ShopItem extends Serializable {
 
   int price();
 

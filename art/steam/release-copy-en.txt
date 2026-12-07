@@ -1,0 +1,40 @@
+BONEYARD — ENGLISH STEAM RELEASE COPY
+
+STORE PAGE — SHORT DESCRIPTION
+
+A single-player domino roguelike set in a pixel-art graveyard. Link stones, build scoring patterns, and stack multipliers to pay each plot’s tribute. Enchant your dominoes, fuse charms, and adapt to the rules of ten crypt bosses.
+
+STORE PAGE — ABOUT THIS GAME
+
+Every plot demands a tribute. Build a board with the dominoes in your hand and score enough before your plays run out. Clear eight crypts to face the Boneyard King.
+
+[h2]Build a board that pays off[/h2]
+Place up to three dominoes per play. Make the open ends add up to a multiple of five, branch off a double, or line up three stones in a Chain. Several patterns can score on the same play. You can force a mismatched join at the cost of half your multiplier for that play.
+
+[h2]Make the bag your own[/h2]
+Spend souls with Ossa, the Bone Artist, to enchant individual stones and level up your favorite patterns. Buy a duplicate charm to fuse it into a stronger tier. Carry one relic at a time and decide whether to keep it or trade it for what a boss leaves behind.
+
+[h2]Adapt as you dig deeper[/h2]
+Pick your next plot, weigh the risks of graveyard encounters, and adapt to ten bosses with their own rules and music. The Mason builds walls across the grid. The Matador makes you join ends that add up to seven.
+
+Unlock new starting bags and reach tougher depths. Try the Daily Dig for a seeded run shared by everyone, or keep pushing your score in Endless mode after beating the King.
+
+LAUNCH ANNOUNCEMENT — TITLE
+
+Boneyard is out now
+
+LAUNCH ANNOUNCEMENT — SUMMARY
+
+Build domino combos, make deals with the Bone Artist, and take on the Boneyard King. Boneyard is now available on Steam.
+
+LAUNCH ANNOUNCEMENT — BODY
+
+Boneyard is out now on Steam.
+
+Grab a bag of dominoes and head into the graveyard. Every plot has a tribute to pay and only a handful of plays to pay it. Get your open ends to score together, then spend your souls with Ossa to tune your bag for whatever waits in the next crypt.
+
+Once you beat the King, you can keep digging in Endless mode or try the Daily Dig, where everyone gets the same seeded run. If a charm or relic takes your run somewhere unexpected, share the combo in the Steam Community.
+
+CONTENT SURVEY — PRE-GENERATED AI CONTENT DISCLOSURE
+
+Generative AI helped create some of Boneyard’s pixel-art backgrounds, character portraits, and item icons during development. These images were adapted to the game’s palette and ship as fixed artwork.

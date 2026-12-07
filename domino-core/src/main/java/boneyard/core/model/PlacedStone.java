@@ -1,7 +1,11 @@
 package boneyard.core.model;
 
+import java.io.Serializable;
+
 /** A stone on the grid, with its placement and the pip values currently counted on each half. */
-public final class PlacedStone {
+public final class PlacedStone implements Serializable {
+
+  private static final long serialVersionUID = 1L;
 
   private final Placement placement;
   private final PlacedStone attachedTo;

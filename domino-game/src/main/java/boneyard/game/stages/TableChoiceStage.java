@@ -10,6 +10,7 @@ import boneyard.core.run.TableState;
 import boneyard.game.Assets;
 import boneyard.game.I18n;
 import boneyard.game.Names;
+import boneyard.game.RunSave;
 import boneyard.game.Session;
 import boneyard.game.Style;
 import boneyard.game.ui.IconSlot;
@@ -69,7 +70,6 @@ public class TableChoiceStage extends BaseStage {
       this.add(new Label(I18n.t("choice.upcoming"), 267, 84, Style.TEXT, Style.MUTED).withShadow());
       IconSlot portrait = new IconSlot(this.tooltip, 267, 40);
       portrait.setIcon(Assets.boss(next.id()));
-      portrait.setSize(50);
       portrait.setInfo(Names.boss(next), Names.bossDesc(next));
       this.add(portrait);
       this.add(new Label(Names.boss(next), 267, -4, Style.TEXT, Style.BAD, TextAlign.CENTER, 86).withShadow());
@@ -131,6 +131,7 @@ public class TableChoiceStage extends BaseStage {
     this.add(new UiButton(I18n.t(boss != null ? "choice.face" : "choice.play"), x, y - 103, 158, 22,
         boss != null ? "button" : "button_green", () -> {
           TableState table = this.run.startTable(offer);
+          RunSave.save(table, false, null);
           this.go(() -> new TableStage(this.run, table));
         }));
   }

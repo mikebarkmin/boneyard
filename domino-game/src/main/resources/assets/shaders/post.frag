@@ -51,17 +51,17 @@ float particles(vec2 p, vec2 vel, float size, float density, float seed) {
 
 /** The relic's aura over the colour c at art pixel p. */
 vec3 aura(vec3 c, vec2 p) {
-  // how close to the edge: 1 at the edge, 0 from 34 art pixels in; wavering a little
+  // a narrow band along the edge, wavering by a couple of art pixels
   float edge = min(min(p.x, ART.x - 1.0 - p.x), min(p.y, ART.y - 1.0 - p.y));
-  edge += (noise(p * 0.08 + vec2(time * 0.3, 0.0)) - 0.5) * 8.0;
-  float band = steps(clamp(1.0 - edge / 34.0, 0.0, 1.0), 4.0);
+  edge += (noise(p * 0.08 + vec2(time * 0.3, 0.0)) - 0.5) * 4.0;
+  float band = steps(clamp(1.0 - edge / 16.0, 0.0, 1.0), 4.0);
   if (band <= 0.0) {
     return c;
   }
-  float breathe = 0.75 + 0.25 * sin(time * 1.4);
+  float breathe = 0.85 + 0.15 * sin(time * 1.4);
   vec3 tint = relicTint.rgb;
-  c = mix(c, c * 0.6 + tint * 0.5, band * band * 0.55 * relicAura);
-  c += tint * band * breathe * 0.12 * relicAura;
+  c = mix(c, c * 0.6 + tint * 0.5, band * band * 0.36 * relicAura);
+  c += tint * band * breathe * 0.08 * relicAura;
   // the boss's weather, only inside the glow
   float m = 0.0;
   vec3 mc = tint;
@@ -83,7 +83,7 @@ vec3 aura(vec3 c, vec2 p) {
   } else {                                     // mist, smoke: slow wisps of the colour
     m = particles(p + vec2(sin(time * 0.7 + p.y * 0.05) * 3.0, 0.0), vec2(2.0, -4.0), 12.0, 0.3, 1.0);
   }
-  c = mix(c, mc, m * band * relicAura);
+  c = mix(c, mc, m * band * 0.65 * relicAura);
   return c;
 }
 

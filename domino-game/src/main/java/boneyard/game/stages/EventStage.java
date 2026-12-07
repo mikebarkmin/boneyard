@@ -8,6 +8,7 @@ import boneyard.core.scoring.Pattern;
 import boneyard.game.Assets;
 import boneyard.game.I18n;
 import boneyard.game.Names;
+import boneyard.game.RunSave;
 import boneyard.game.Session;
 import boneyard.game.Sfx;
 import boneyard.game.Style;
@@ -68,6 +69,7 @@ public class EventStage extends BaseStage {
 
   private void choose(int option) {
     GraveEvent.Outcome outcome = this.run.resolveEvent(option);
+    RunSave.save(this.run, RunSave.Phase.CHOICE);
     for (UiButton b : this.buttons) {
       b.hide();
     }

@@ -3,6 +3,8 @@ package boneyard.core;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import boneyard.core.content.relics.Shard;
+import boneyard.core.content.rules.Muggins;
 import boneyard.core.model.PlacedStone;
 import boneyard.core.model.Placement;
 import boneyard.core.model.Stone;
@@ -46,5 +48,23 @@ class TutorialTest {
     assertTrue(t.preview().triggered().contains(Pattern.CHAIN), "Chain, scores " + t.preview().triggered());
     t.play();
     assertTrue(t.isWon(), "two guided plays reach the tribute: " + t.score() + " of " + t.target());
+  }
+
+  @Test
+  void mirrorShardAddsToMugginsOnConsecutiveFives() {
+    RunState run = Tutorial.run();
+    run.addRule(new Muggins());
+    run.setRelic(new Shard());
+    TableState table = Tutorial.table(run);
+
+    layOn(table, inHand(table, 5, 2), 5, null);
+    assertEquals(2, table.play().steps().stream()
+        .filter(step -> step.source().equals("pattern.FIVES") && step.multAdd() > 0).count());
+
+    PlacedStone first = layOn(table, inHand(table, 3, 1), 3, null);
+    layOn(table, inHand(table, 1, 4), 1, first);
+    layOn(table, inHand(table, 2, 6), 2, null);
+    assertEquals(4, table.preview().steps().stream()
+        .filter(step -> step.source().equals("pattern.FIVES") && step.multAdd() > 0).count());
   }
 }

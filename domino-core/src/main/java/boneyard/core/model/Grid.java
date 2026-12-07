@@ -1,5 +1,6 @@
 package boneyard.core.model;
 
+import java.io.Serializable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,7 +14,9 @@ import java.util.List;
  * of the open ends. {@link #undo()} takes back the last placement, which the table uses while the
  * player is still arranging the stones of a play.
  */
-public final class Grid {
+public final class Grid implements Serializable {
+
+  private static final long serialVersionUID = 1L;
 
   private final int width;
   private final int height;

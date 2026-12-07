@@ -2,6 +2,7 @@ package boneyard.game;
 
 import boneyard.core.content.Boss;
 import boneyard.core.content.HouseRule;
+import boneyard.core.content.Rarity;
 import boneyard.core.content.TableModifier;
 import boneyard.core.content.ToolType;
 import boneyard.core.model.CellType;
@@ -16,10 +17,10 @@ public final class Names {
 
   private Names() {}
 
-  /** @return the charm's name, with its tier from II on: "Mourners III" */
+  /** @return the name, with the tier for relics and upgraded charms */
   public static String rule(HouseRule rule) {
     String name = I18n.t("rule." + rule.id() + ".name");
-    return rule.tier() > 1 ? name + " " + tier(rule.tier()) : name;
+    return rule.tier() > 1 || rule.rarity() == Rarity.RELIC ? name + " " + tier(rule.tier()) : name;
   }
 
   /** @return a tier as a Roman numeral, I to IV */

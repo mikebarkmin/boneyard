@@ -157,6 +157,30 @@ class ReplayabilityTest {
     }
   }
 
+  @Test
+  void equippedRelicLevelsUpForBossWinsUntilItReachesTierFour() {
+    RunState run = RunState.start(BagType.BONE, 21);
+    HouseRule relic = Relics.create("keystone");
+    run.setRelic(relic);
+    for (int hall = 1; hall <= 4; hall++) {
+      TableState plot = run.startTable(run.offers().getFirst());
+      plot.debugWin();
+      run.finishTable(plot);
+      assertEquals(hall, relic.tier());
+      run.advance();
+      run.resolveEvent(-1);
+      run.advance();
+
+      TableState boss = run.startTable(run.offers().getFirst());
+      boss.debugWin();
+      run.finishTable(boss);
+      assertEquals(Math.min(hall + 1, HouseRule.MAX_TIER), relic.tier());
+      assertEquals(relic.tier() + 1, relic.playsDelta());
+      assertTrue(run.relicChoices().stream().allMatch(choice -> choice.tier() == 1));
+      run.advance();
+    }
+  }
+
   // ---- events ------------------------------------------------------------------------------
 
   @Test

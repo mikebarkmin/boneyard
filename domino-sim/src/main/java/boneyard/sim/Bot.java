@@ -9,6 +9,7 @@ import boneyard.core.run.Shop;
 import boneyard.core.run.TableOffer;
 import boneyard.core.run.TableState;
 import boneyard.core.run.RunState;
+import boneyard.core.scoring.Pattern;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -53,6 +54,17 @@ public final class Bot {
           table.pass();
         }
         continue;
+      }
+      // With the Sifter, bury early if the current line cannot clear the plot and we can
+      // keep all the stones for that line. Later plays benefit from the same burial.
+      if (table.canKnock() && table.playsLeft() > 1 && best.score() < table.target() - table.score()
+          && table.run().rules().stream().anyMatch(rule -> rule.id().equals("grave_sifter"))) {
+        List<Stone> reserved = best.moves().stream().map(Placement::stone).toList();
+        List<Stone> toBury = this.worstStones(table, reserved);
+        if (!toBury.isEmpty()) {
+          table.knock(toBury);
+          continue;
+        }
       }
       // knock first when the best play is weak and knocks are left
       if (table.canKnock() && best.score() * table.playsLeft() < (table.target() - table.score()) / 2
@@ -143,7 +155,12 @@ public final class Bot {
   }
 
   private List<Stone> worstStones(TableState table) {
+    return this.worstStones(table, List.of());
+  }
+
+  private List<Stone> worstStones(TableState table, List<Stone> reserved) {
     List<Stone> hand = new ArrayList<>(table.hand());
+    hand.removeAll(reserved);
     hand.sort(Comparator.comparingInt(s -> table.legalMoves(s).size() * 10 + s.pips()));
     return hand.subList(0, Math.min(TableState.MAX_KNOCK, hand.size()));
   }
@@ -288,8 +305,9 @@ public final class Bot {
     // for the next visit
     for (boolean levelled = true; levelled; ) {
       levelled = false;
-      boneyard.core.scoring.Pattern low = plan.sheets().stream()
-          .min(java.util.Comparator.comparingInt(p -> run.levels().get(p))).orElse(null);
+      Pattern low = plan.sheets().stream()
+          .min(Comparator.comparingInt((Pattern p) -> run.levels().get(p)).thenComparingInt(Pattern::ordinal))
+          .orElse(null);
       if (low != null && run.souls() >= shop.levelPrice(low) + 6 && shop.levelUp(low)) {
         levelled = true;
       }

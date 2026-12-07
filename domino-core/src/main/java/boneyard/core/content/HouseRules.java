@@ -2,6 +2,7 @@ package boneyard.core.content;
 
 import boneyard.core.content.rules.AllThrees;
 import boneyard.core.content.rules.BareBones;
+import boneyard.core.content.rules.BlankSigil;
 import boneyard.core.content.rules.BoneyardRat;
 import boneyard.core.content.rules.Clockwork;
 import boneyard.core.content.rules.CornerStone;
@@ -10,8 +11,10 @@ import boneyard.core.content.rules.DominoEffect;
 import boneyard.core.content.rules.DoubleTrouble;
 import boneyard.core.content.rules.EdgeRunner;
 import boneyard.core.content.rules.EvenKeel;
+import boneyard.core.content.rules.ForkedPath;
 import boneyard.core.content.rules.FuneralProcession;
 import boneyard.core.content.rules.GraveChoir;
+import boneyard.core.content.rules.GraveSifter;
 import boneyard.core.content.rules.HeavyHand;
 import boneyard.core.content.rules.HighRoller;
 import boneyard.core.content.rules.HungryGrave;
@@ -20,6 +23,7 @@ import boneyard.core.content.rules.LongArm;
 import boneyard.core.content.rules.LuckySeven;
 import boneyard.core.content.rules.MatadorCode;
 import boneyard.core.content.rules.Mourners;
+import boneyard.core.content.rules.MourningBell;
 import boneyard.core.content.rules.Muggins;
 import boneyard.core.content.rules.OddFellow;
 import boneyard.core.content.rules.PaupersGrave;
@@ -53,7 +57,8 @@ public final class HouseRules {
       // one per build: Bergen, Chain, Matador, enchanted stones
       Mourners::new, FuneralProcession::new, SeventhSeal::new, Reliquary::new,
       // for the starters: Spinner (Ghost), small hands (Ebony, Ghost), plain stones (Bone)
-      Crossroads::new, PaupersGrave::new, BareBones::new);
+      Crossroads::new, PaupersGrave::new, BareBones::new,
+      ForkedPath::new, MourningBell::new, GraveSifter::new, BlankSigil::new);
 
   private HouseRules() {}
 

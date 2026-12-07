@@ -9,6 +9,7 @@ import boneyard.game.Clipboard;
 import boneyard.game.I18n;
 import boneyard.game.Names;
 import boneyard.game.Profile;
+import boneyard.game.RunSave;
 import boneyard.game.Session;
 import boneyard.game.Sfx;
 import boneyard.game.Style;
@@ -141,6 +142,7 @@ public class BagSelectStage extends BaseStage {
     Session.profile.runsStarted++;
     Session.profile.save();
     Session.achievements.runStarted();
+    RunSave.save(run, RunSave.Phase.KEEPSAKE);
     this.go(() -> new KeepsakeStage(run));
   }
 

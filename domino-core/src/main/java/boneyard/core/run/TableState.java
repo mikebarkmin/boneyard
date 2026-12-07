@@ -18,6 +18,7 @@ import boneyard.core.rules.LegalMoves;
 import boneyard.core.scoring.Pattern;
 import boneyard.core.scoring.ScoreResult;
 import boneyard.core.scoring.ScoringEngine;
+import java.io.Serializable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -35,7 +36,9 @@ import java.util.Set;
  * {@link #stage(Placement)}; they lie on the grid and can be taken back with {@link #unstage()}.
  * Then {@link #play()} scores them all at once and refills the hand.
  */
-public final class TableState {
+public final class TableState implements Serializable {
+
+  private static final long serialVersionUID = 1L;
 
   /** At most this many stones can be knocked away at once. */
   public static final int MAX_KNOCK = 3;

@@ -32,9 +32,9 @@ final class ChoiceCards {
    * @param icon the picture path, or null for a text badge
    * @param badge the text in place of a picture (a flash sheet's level), or null
    */
-  static void draw(BaseStage stage, double x, double y, String kind, String icon, String badge, String name,
-      String desc, String button, Runnable action) {
-    stage.add(new Panel("card", x, y, WIDTH, HEIGHT));
+  private static void draw(BaseStage stage, double x, double y, double bottomInset, String kind, String icon,
+      String badge, String name, String desc, String button, Runnable action) {
+    stage.add(new Panel("card", x, y + bottomInset / 2, WIDTH, HEIGHT - bottomInset));
     stage.add(new Label(kind, x, y + 90, Style.TEXT, Style.MUTED));
     if (icon != null) {
       Sprite s = new Sprite();
@@ -48,20 +48,20 @@ final class ChoiceCards {
     }
     stage.add(new Label(name, x, y + 34, Style.TEXT, Style.BONE).fitWidth(WIDTH - 16));
     stage.add(new Label(desc, x, y + 16, Style.TEXT, Style.MUTED, TextAlign.CENTER, WIDTH - 20));
-    stage.add(new UiButton(button, x, y - 86, 140, 24, "button_green", action));
+    stage.add(new UiButton(button, x, y - 86 + bottomInset, 140, 24, "button_green", action));
   }
 
   /** Draws a keepsake: a charm, a tool or a flash sheet worth two levels. */
   static void keepsake(BaseStage stage, RunState run, ShopItem item, double x, double y, Runnable action) {
     switch (item) {
-      case ShopItem.RuleItem r -> draw(stage, x, y, I18n.t("shop.kind.rule"), Assets.rule(r.rule().id()), null,
+      case ShopItem.RuleItem r -> draw(stage, x, y, 0, I18n.t("shop.kind.rule"), Assets.rule(r.rule().id()), null,
           Names.rule(r.rule()), I18n.t("rarity." + r.rule().rarity().name()) + "\n" + Names.ruleDesc(r.rule()),
           I18n.t("keepsake.take"), action);
-      case ShopItem.ToolItem t -> draw(stage, x, y, I18n.t("shop.kind.tool"), Assets.tool(t.tool().id()), null,
+      case ShopItem.ToolItem t -> draw(stage, x, y, 0, I18n.t("shop.kind.tool"), Assets.tool(t.tool().id()), null,
           Names.tool(t.tool()), Names.toolDesc(t.tool()), I18n.t("keepsake.take"), action);
       case ShopItem.BookletItem b -> {
         int lv = run.levels().get(b.pattern());
-        draw(stage, x, y, I18n.t("shop.kind.booklet"), null, I18n.t("shop.booklet.lv", lv + RunState.KEEPSAKE_LEVELS),
+        draw(stage, x, y, 0, I18n.t("shop.kind.booklet"), null, I18n.t("shop.booklet.lv", lv + RunState.KEEPSAKE_LEVELS),
             Names.pattern(b.pattern()), I18n.t("keepsake.sheet", lv, lv + RunState.KEEPSAKE_LEVELS) + "\n"
                 + Names.patternDesc(b.pattern()), I18n.t("keepsake.take"), action);
       }
@@ -70,8 +70,9 @@ final class ChoiceCards {
   }
 
   /** Draws a boss relic. */
-  static void relic(BaseStage stage, HouseRule relic, double x, double y, String button, Runnable action) {
-    draw(stage, x, y, I18n.t("relic.kind"), Assets.rule(relic.id()), null, Names.rule(relic), Names.ruleDesc(relic),
-        button, action);
+  static void relic(BaseStage stage, HouseRule relic, double x, double y, double bottomInset, String button,
+      Runnable action) {
+    draw(stage, x, y, bottomInset, I18n.t("relic.kind"), Assets.rule(relic.id()), null, Names.rule(relic),
+        Names.ruleDesc(relic), button, action);
   }
 }

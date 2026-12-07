@@ -1,7 +1,11 @@
 package boneyard.core.model;
 
+import java.io.Serializable;
+
 /** One square of the grid. */
-public final class Cell {
+public final class Cell implements Serializable {
+
+  private static final long serialVersionUID = 1L;
 
   private CellType type = CellType.NORMAL;
   private Restriction restriction = Restriction.NONE;

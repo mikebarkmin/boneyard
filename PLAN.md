@@ -353,8 +353,9 @@ This matters for fairness: a boss is a puzzle to solve, not a surprise.
 
 Beating a boss gives a choice of 1 of 3 **boss relics** (`content/relics/`): stronger charms, one
 per boss, the beaten boss's own always among the three. A run holds **one relic at a time** in its
-own slot next to the charms; a new one replaces it, so each boss asks: keep what the build has, or
-take what the boss left? A relic also leaves its boss's mark on every screen of the run: the
+own slot next to the charms. An equipped relic gains one tier per boss defeated, up to tier IV.
+New relics start at tier I, and the reward screen shows the equipped relic's tier and effect
+for comparison. A relic also leaves its boss's mark on the run:
 stage shader (`post.frag`) draws a glow along the edges in the boss's colour, with the boss's
 weather drifting through it (the Frozen Heart's snow, the Cape's embers, the Sack's gold glints).
 
@@ -362,18 +363,18 @@ A boss enters with a short scene (`BossIntro`): the board darkens, a band in its
 portrait and name slide in and land with a thud, its twist is read out. A click or key skips it;
 with reduced motion nothing slides.
 
-| Boss | Relic | Effect |
+| Boss | Relic | Tier I effect |
 |---|---|---|
-| Mason | Mason's Trowel | +3 Mult per stone of a play touching a wall or the grid edge |
-| Accountant | Accountant's Ledger | x0.05 Mult per soul held, up to x3 |
-| Matador | Matador's Cape | joints may sum to 7; x1.5 Mult when Matador scores |
-| Purist | Purist's Pearl | doubles score their pips again and give +4 Mult |
-| Frost | Frozen Heart | +2 Mult per dead open end |
-| Hoarder | Hoarder's Sack | +1 hand size, +1 soul per plot won |
-| Mirror | Mirror Shard | a pattern that scored last play scores twice |
-| Gambler | Loaded Die | x1.25 Mult per six among the placed halves |
-| Collapse | Keystone | +1 play on every plot |
-| King (endless only) | Bone Crown | x2 Mult |
+| Mason | Mason's Trowel | +6 Mult per stone of a play touching a wall or the grid edge |
+| Accountant | Accountant's Ledger | x1 Mult plus 0.08 per soul held, up to x3 |
+| Matador | Matador's Cape | joints may sum to 7 and Matador scoring gives x1.75 Mult |
+| Purist | Purist's Pearl | doubles score their pips again and give +6 Mult |
+| Frost | Frozen Heart | +4 Mult per dead open end |
+| Hoarder | Hoarder's Sack | +1 hand size, +2 souls per plot won |
+| Mirror | Mirror Shard | patterns other than Domino trigger two extra times when they score on consecutive plays |
+| Gambler | Loaded Die | x1.35 Mult per six among the placed halves |
+| Collapse | Keystone | +2 plays on every plot |
+| King (endless only) | Bone Crown | x2.5 Mult |
 
 **Design guardrail:** every boss grid must still allow at least one legal opening with the
 starting bag. The `domino-sim` bot (see 6.1) checks this for every boss layout.

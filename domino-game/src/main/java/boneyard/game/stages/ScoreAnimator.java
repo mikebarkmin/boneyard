@@ -307,7 +307,7 @@ final class ScoreAnimator {
       return new double[] {TableStage.GRID_X + ((this.ticks % 3) - 1) * 70, TableStage.GRID_Y + 50};
     }
     if (source.startsWith("boss.")) {
-      return new double[] {TableStage.LEFT_X, TableStage.TABLE_ICON_Y};
+      return new double[] {TableStage.LEFT_X, TableStage.BOSS_PORTRAIT_Y};
     }
     Pos p = step.at();
     if (p != null) {

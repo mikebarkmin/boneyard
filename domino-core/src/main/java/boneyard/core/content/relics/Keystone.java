@@ -3,7 +3,7 @@ package boneyard.core.content.relics;
 import boneyard.core.content.HouseRule;
 import boneyard.core.content.Rarity;
 
-/** The Collapse's relic: one play more on every plot. */
+/** The Collapse's relic: extra plays on every plot. */
 public final class Keystone extends HouseRule {
 
   public Keystone() {
@@ -12,6 +12,11 @@ public final class Keystone extends HouseRule {
 
   @Override
   public int playsDelta() {
-    return 1;
+    return this.tier() + 1;
+  }
+
+  @Override
+  public Object[] state() {
+    return new Object[] {this.playsDelta()};
   }
 }

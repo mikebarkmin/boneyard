@@ -1,5 +1,7 @@
 package boneyard.core.model;
 
+import java.io.Serializable;
+
 /**
  * One domino stone in the player's bag: two halves with 0 to 9 pips.
  *
@@ -7,7 +9,9 @@ package boneyard.core.model;
  * inlays, and those changes stay for the whole run. Placement on the grid stores the values the
  * stone had at that moment, see {@link PlacedStone}.
  */
-public final class Stone {
+public final class Stone implements Serializable {
+
+  private static final long serialVersionUID = 1L;
 
   /** The highest number a half can show. */
   public static final int MAX_PIPS = 9;

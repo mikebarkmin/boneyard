@@ -20,7 +20,9 @@ import boneyard.core.scoring.ScoreStep;
 import boneyard.core.scoring.ScoringEngine;
 import boneyard.game.Assets;
 import boneyard.game.I18n;
+import boneyard.game.Music;
 import boneyard.game.Names;
+import boneyard.game.RunSave;
 import boneyard.game.Session;
 import boneyard.game.Sfx;
 import boneyard.game.Style;
@@ -72,7 +74,7 @@ public class TableStage extends BaseStage {
   private static final double COLUMN_Y = -12;
   private static final double COLUMN_H = 320;
   static final double SCORE_Y = -56;
-  static final double TABLE_ICON_Y = 68;
+  static final double BOSS_PORTRAIT_Y = 54;
   /** The play buttons sit in the right column, under the boneyard. */
   static final double BUTTON_X = RIGHT_X;
   static final double BUTTON_W = 104;
@@ -137,7 +139,7 @@ public class TableStage extends BaseStage {
     String theme = run.bagType().theme;
     Boss boss = table.boss();
     BoardStyle style = BoardStyle.of(boss);
-    boneyard.game.Music.play(boss != null ? boneyard.game.Music.BOSS : boneyard.game.Music.CRYPT);
+    Music.playPlot(boss);
     this.style = style;
     this.background.setStyle(style);
     TableModifier modifier = table.offer().modifier();
@@ -159,19 +161,18 @@ public class TableStage extends BaseStage {
     this.add(new Label(this.tableName, lx, 112, Style.TEXT, boss != null ? Style.BAD : Style.BONE,
         TextAlign.CENTER, COLUMN_W - 20));
     if (boss != null) {
-      IconSlot portrait = new IconSlot(this.tooltip, lx, TABLE_ICON_Y);
+      IconSlot portrait = new IconSlot(this.tooltip, lx, BOSS_PORTRAIT_Y);
       portrait.setIcon(Assets.boss(boss.id()));
-      portrait.setSize(50);
       this.add(portrait);
     } else {
       Sprite stone = new Sprite();
       stone.addCostume("s", Assets.stone(theme, 5, 6));
-      stone.setPosition(lx, TABLE_ICON_Y);
+      stone.setPosition(lx, 68);
       stone.setDirection(0);
       stone.disableHitbox();
       this.add(stone);
     }
-    this.bossTwist = new Label("", lx, 40, Style.TEXT, Style.BAD, TextAlign.CENTER, COLUMN_W - 20);
+    this.bossTwist = new Label("", lx, 17, Style.TEXT, Style.BAD, TextAlign.CENTER, COLUMN_W - 20);
     this.add(this.bossTwist);
     // each label 20 px above its number (6 px clear under the label), the pairs 8 px apart
     this.add(new Label(I18n.t("table.target"), lx, 4, Style.TEXT, Style.MUTED));
@@ -267,9 +268,32 @@ public class TableStage extends BaseStage {
     this.setStatus(I18n.t(table.grid().isEmpty() ? "hint.first" : "hint.select"));
     // the relic carried from a beaten boss lingers at the edges of the screen
     this.fx.relicAura(BoardStyle.ofRelic(run.relic()));
-    if (boss != null && table.playNumber() == 1 && table.pending().isEmpty()) {
+    if (boss != null && !table.isOver() && table.playNumber() == 1 && table.pending().isEmpty()) {
       this.intro = new BossIntro(this, this.fx, boss, style.tint(), run.hall());
     }
+  }
+
+  static TableStage restore(RunSave save) {
+    TableStage stage = new TableStage(save.run(), save.table());
+    if (save.tutorial()) {
+      stage.startTutorial();
+    }
+    if (save.reward() != null) {
+      stage.finished = true;
+      if (save.reward().won()) {
+        stage.showCleared(save.reward());
+      } else {
+        stage.showLost();
+      }
+    } else if (save.table().isOver()) {
+      stage.finished = true;
+      stage.finish();
+    }
+    return stage;
+  }
+
+  private void saveTable() {
+    RunSave.save(this.table, this.coach != null, null);
   }
 
   // ---- accessors for the animator --------------------------------------------------------
@@ -548,6 +572,7 @@ public class TableStage extends BaseStage {
       }
     }
     List<Stone> back = this.table.pickUp(target);
+    this.saveTable();
     for (Stone st : back) {
       StoneSprite sprite = sprites.remove(st);
       if (sprite != null) {
@@ -586,6 +611,9 @@ public class TableStage extends BaseStage {
 
   @Override
   public void whenKeyPressed(KeyCode key) {
+    if (this.finished) {
+      return;
+    }
     if (this.intro != null && this.intro.isRunning()) {
       this.intro.skip();
       return;
@@ -626,6 +654,7 @@ public class TableStage extends BaseStage {
   private void debugKey(KeyCode key) {
     if (key == KeyCode.F1) {
       this.run.addSouls(20);
+      this.saveTable();
       this.refreshNumbers();
     } else if (key == KeyCode.F2 && !this.finished) {
       this.finished = true;
@@ -643,6 +672,7 @@ public class TableStage extends BaseStage {
 
   private void stagePlacement(Placement placement) {
     PlacedStone placed = this.table.stage(placement);
+    this.saveTable();
     StoneSprite sprite = this.hand.release(placement.stone());
     if (sprite != null) {
       this.grid.adopt(placed, sprite);
@@ -664,6 +694,7 @@ public class TableStage extends BaseStage {
     if (last == null) {
       return;
     }
+    this.saveTable();
     StoneSprite sprite = this.grid.release(last);
     if (sprite != null) {
       this.hand.adopt(sprite);
@@ -680,6 +711,7 @@ public class TableStage extends BaseStage {
       return;
     }
     this.table.sortHand();
+    this.saveTable();
     this.hand.sync(this.table.hand());
     Sfx.play(this, Sfx.SHUFFLE, 60);
   }
@@ -691,9 +723,10 @@ public class TableStage extends BaseStage {
     if (this.table.pending().isEmpty()) {
       if (this.table.isBlocked() && !this.table.canKnock()) {
         this.table.pass();
+        this.saveTable();
         Sfx.play(this, Sfx.KNOCK, 80);
         this.setStatus(I18n.t("hint.passed"));
-        this.afterPlay(null);
+        this.afterPlay();
       } else {
         Sfx.play(this, Sfx.DENY, 50);
         this.setStatus(I18n.t(this.table.isBlocked() ? "hint.blocked" : "hint.select"));
@@ -703,23 +736,25 @@ public class TableStage extends BaseStage {
     this.deselect();
     this.hand.clearMarks();
     ScoreResult result = this.table.play();
+    Session.achievements.afterPlay(this.table, result);
+    if (result.total() > Session.profile.bestPlay) {
+      Session.profile.bestPlay = result.total();
+      Session.profile.save();
+    }
+    this.saveTable();
     this.stagedWakeTargets = Set.of();
     this.grid.showWakeTargets(this.stagedWakeTargets, null);
     this.stagedPatterns = "";
     this.renderStatus();
     this.setStatus("");
-    this.animator.start(result, this.shownScore, () -> this.afterPlay(result));
+    this.animator.start(result, this.shownScore, this::afterPlay);
   }
 
-  private void afterPlay(ScoreResult result) {
+  private void afterPlay() {
     this.grid.sync();
     this.hand.sync(this.table.hand());
     this.refreshNumbers();
     this.showCalc(0, 0);
-    if (result != null) {
-      Session.achievements.afterPlay(this.table, result);
-      Session.profile.bestPlay = Math.max(Session.profile.bestPlay, result.total());
-    }
     if (this.table.isOver()) {
       this.finished = true;
       this.finish();
@@ -744,6 +779,7 @@ public class TableStage extends BaseStage {
     this.deselect();
     List<Stone> knocked = new ArrayList<>(this.hand.marked());
     this.table.knock(knocked);
+    this.saveTable();
     this.hand.clearMarks();
     this.hand.sync(this.table.hand());
     Sfx.play(this, Sfx.KNOCK, 90);
@@ -768,6 +804,7 @@ public class TableStage extends BaseStage {
       Sfx.play(this, Sfx.DENY, 50);
       return;
     }
+    this.saveTable();
     Sfx.play(this, tool == ToolType.SAW ? Sfx.WALL : Sfx.BUY, 90);
     this.fx.sparks(this.toolSlots.get(index).getX(), this.toolSlots.get(index).getY(), Style.BRASS_LIGHT, 24);
     this.deselect();
@@ -790,6 +827,7 @@ public class TableStage extends BaseStage {
 
   private void finish() {
     TableReward reward = this.run.finishTable(this.table);
+    RunSave.save(this.table, this.coach != null, reward);
     Session.achievements.afterTable(this.run, this.table);
     Session.profile.bestHall = Math.max(Session.profile.bestHall, this.run.hall());
     Session.profile.save();
@@ -826,9 +864,10 @@ public class TableStage extends BaseStage {
         this.go(() -> new GameOverStage(this.run, true));
       } else if (!this.run.relicChoices().isEmpty()) {
         // the boss left something behind
+        RunSave.save(this.run, RunSave.Phase.RELIC);
         this.go(() -> new RelicStage(this.run));
       } else {
-        this.go(() -> new ShopStage(this.run));
+        this.go(ShopStage.enter(this.run));
       }
     });
   }
@@ -839,7 +878,7 @@ public class TableStage extends BaseStage {
     o.label(I18n.t("cleared.score", Style.number(this.table.score()), Style.number(this.table.target())), 0, 55,
         Style.TEXT, Style.BONE);
     o.paragraph(I18n.t("lost.text"), 0, 25, 420);
-    o.button(I18n.t("button.continue"), 0, -84, 132, () -> this.go(() -> new GameOverStage(this.run, false)));
+    o.button(I18n.t("button.continue"), 0, -84, 132, () -> this.go(() -> new GameOverStage(this.table)));
   }
 
   // ---- overlays --------------------------------------------------------------------------
@@ -924,6 +963,9 @@ public class TableStage extends BaseStage {
   }
 
   void showMenu() {
+    if (this.finished || this.animator.isRunning()) {
+      return;
+    }
     if (this.isOverlayOpen()) {
       this.closeOverlay();
       return;
@@ -940,12 +982,16 @@ public class TableStage extends BaseStage {
       this.showBag();
     });
     o.button(I18n.t("button.settings"), 0, -22, 150, () -> this.go(() -> new SettingsStage(() -> {
-      // coming back from the settings returns to the title: the table cannot be rebuilt
-      return new TitleStage();
+      TableStage stage = new TableStage(this.run, this.table);
+      if (this.coach != null) {
+        stage.startTutorial();
+      }
+      return stage;
     })));
     o.button(I18n.t("button.abandon"), 0, -48, 150, () -> {
-      this.run.finishTable(this.table);
-      this.go(() -> new GameOverStage(this.run, false));
+      TableReward reward = this.run.finishTable(this.table);
+      RunSave.save(this.table, this.coach != null, reward);
+      this.go(() -> new GameOverStage(this.table));
     });
     String code = boneyard.core.run.SeedCode.format(this.run.seed());
     o.label(I18n.t("menu.seed", code), 0, -76, Style.TEXT, Style.MUTED);
@@ -983,6 +1029,7 @@ public class TableStage extends BaseStage {
   private void refreshRules() {
     HouseRule relic = this.run.relic();
     this.relicSlot.setIcon(relic == null ? null : Assets.rule(relic.id()));
+    this.relicSlot.setTier(relic == null ? 0 : relic.tier());
     this.relicSlot.setInfo(relic == null ? I18n.t("relic.slot") : I18n.t("relic.kind") + ": " + Names.rule(relic),
         relic == null ? I18n.t("relic.slot.tip") : Names.ruleDesc(relic));
     this.relicSlot.setTransparency(relic == null ? 60 : 0);

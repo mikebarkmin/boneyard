@@ -17,6 +17,7 @@ import boneyard.core.model.CellType;
 import boneyard.core.model.Stone;
 import boneyard.core.scoring.Pattern;
 import boneyard.core.scoring.PatternLevels;
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -42,7 +43,9 @@ import java.util.Set;
  * <p>Two things come from outside and are fixed for the run: the {@link Stake} (how deep the grave
  * is dug) and the content still locked for this player ({@link boneyard.core.content.Unlocks}).
  */
-public final class RunState {
+public final class RunState implements Serializable {
+
+  private static final long serialVersionUID = 1L;
 
   public static final int HALLS = 8;
   public static final int RULE_SLOTS = 5;
@@ -204,6 +207,9 @@ public final class RunState {
     this.souls += reward.total();
     this.stats.recordWin(table.offer().kind() == TableKind.BOSS);
     if (table.offer().kind() == TableKind.BOSS) {
+      if (this.relic != null && this.relic.tier() < HouseRule.MAX_TIER) {
+        this.relic.raiseTier();
+      }
       this.relicChoices = this.makeRelicChoices(table.offer().boss());
     }
     return reward;

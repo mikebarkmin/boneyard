@@ -5,7 +5,7 @@ import boneyard.core.content.Rarity;
 import boneyard.core.scoring.Pattern;
 import boneyard.core.scoring.ScoreContext;
 
-/** The Mirror's relic, the boss turned around: a pattern that scored last play scores twice. */
+/** The Mirror's relic: patterns other than Domino score extra times if they scored last play. */
 public final class Shard extends HouseRule {
 
   public Shard() {
@@ -16,8 +16,17 @@ public final class Shard extends HouseRule {
   public void beforeScoring(ScoreContext ctx) {
     for (Pattern p : ctx.table().lastTriggered()) {
       if (p != Pattern.DOMINO) {
-        ctx.repeat(p, 2);
+        ctx.repeat(p, ctx.repeats(p) + this.extraRepeats());
       }
     }
+  }
+
+  private int extraRepeats() {
+    return this.tier() + 1;
+  }
+
+  @Override
+  public Object[] state() {
+    return new Object[] {this.extraRepeats()};
   }
 }

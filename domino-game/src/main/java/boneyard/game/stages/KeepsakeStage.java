@@ -4,6 +4,7 @@ import boneyard.core.run.RunState;
 import boneyard.core.run.ShopItem;
 import boneyard.game.I18n;
 import boneyard.game.Names;
+import boneyard.game.RunSave;
 import boneyard.game.Session;
 import boneyard.game.Sfx;
 import boneyard.game.Style;
@@ -46,6 +47,7 @@ public class KeepsakeStage extends BaseStage {
 
   private void take(ShopItem gift) {
     this.run.takeKeepsake(gift);
+    RunSave.save(this.run, RunSave.Phase.CHOICE);
     Sfx.play(this, gift == null ? Sfx.CLICK : Sfx.BUY, 90);
     Session.profile.save();
     this.go(() -> new TableChoiceStage(this.run));
