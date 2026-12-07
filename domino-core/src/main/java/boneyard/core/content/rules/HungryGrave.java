@@ -5,29 +5,15 @@ import boneyard.core.content.Rarity;
 import boneyard.core.scoring.Pattern;
 import boneyard.core.scoring.ScoreContext;
 
-/** Gains x0.1 Mult every time Fives scores, for the rest of the run. */
-public final class HungryGrave extends HouseRule {
-
-  private double factor = 1;
+/** The Fives build's engine: grows every time Fives scores. (tier I to IV: see {@link GrowingCharm}) */
+public final class HungryGrave extends GrowingCharm {
 
   public HungryGrave() {
-    super("hungry_grave", Rarity.UNCOMMON);
+    super("hungry_grave", Rarity.UNCOMMON, 0.1);
   }
 
   @Override
-  public void onScore(ScoreContext ctx) {
-    // it feeds first, so the play that feeds it already enjoys it; a preview changes nothing
-    double next = ctx.triggered().contains(Pattern.FIVES) ? this.factor + 0.1 : this.factor;
-    if (next > 1) {
-      ctx.timesMult(this.source(), next, null);
-    }
-    if (!ctx.isPreview()) {
-      this.factor = next;
-    }
-  }
-
-  @Override
-  public Object[] state() {
-    return new Object[] {Math.round(this.factor * 100) / 100.0};
+  protected int units(ScoreContext ctx) {
+    return ctx.triggered().contains(Pattern.FIVES) ? 1 : 0;
   }
 }

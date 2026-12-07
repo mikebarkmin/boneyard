@@ -4,18 +4,26 @@ import boneyard.core.content.HouseRule;
 import boneyard.core.content.Rarity;
 import boneyard.core.scoring.ScoreContext;
 
-/** x2 Mult when the open ends sum to a multiple of 7. */
+/** xMult when the open ends sum to a multiple of 7. (tier I to IV: see {@link HouseRule}) */
 public final class LuckySeven extends HouseRule {
 
   public LuckySeven() {
     super("lucky_seven", Rarity.RARE);
   }
 
+  private double factor() {
+    return this.tiered(2, 2.75, 3.75, 5);
+  }
+
   @Override
   public void onScore(ScoreContext ctx) {
     int sum = ctx.grid().endSum();
     if (sum > 0 && sum % 7 == 0) {
-      ctx.timesMult(this.source(), 2, null);
+      ctx.timesMult(this.source(), this.factor(), null);
     }
+  }
+  @Override
+  public Object[] state() {
+    return new Object[] {this.factor()};
   }
 }

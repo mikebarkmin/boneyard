@@ -3,7 +3,7 @@ package boneyard.core.content.rules;
 import boneyard.core.content.HouseRule;
 import boneyard.core.content.Rarity;
 
-/** +1 hand size. */
+/** A bigger hand. (tier I to IV: see {@link HouseRule}) */
 public final class HeavyHand extends HouseRule {
 
   public HeavyHand() {
@@ -12,6 +12,10 @@ public final class HeavyHand extends HouseRule {
 
   @Override
   public int handSizeDelta() {
-    return 1;
+    return this.tiered(1, 2, 3, 4);
+  }
+  @Override
+  public Object[] state() {
+    return new Object[] {this.handSizeDelta()};
   }
 }

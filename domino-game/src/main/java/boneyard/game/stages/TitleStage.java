@@ -1,6 +1,9 @@
 package boneyard.game.stages;
 
+import boneyard.core.run.Daily;
+import boneyard.core.run.RunState;
 import boneyard.game.Assets;
+import boneyard.game.Profile;
 import boneyard.game.I18n;
 import boneyard.game.Session;
 import boneyard.game.Style;
@@ -29,23 +32,41 @@ public class TitleStage extends BaseStage {
     logo.getShaders().add("logo", Assets.SHADER_LOGO);
     this.add(logo);
     this.add(new Label(I18n.t("title.tagline"), 0, 58, Style.TEXT, Style.BONE).withShadow());
-    this.add(new UiButton(I18n.t("title.new"), 0, 20, 160, 26, "button_green",
+    this.add(new UiButton(I18n.t("title.new"), 0, 26, 160, 26, "button_green",
         () -> this.go(BagSelectStage::new)));
+    // one run a day, the same for everyone
+    java.time.LocalDate today = java.time.LocalDate.now();
+    Profile.RunRecord best = Session.profile.dailies.get(today.toString());
+    String dailyTip = I18n.t("daily.tip", I18n.t("bag." + Daily.bag(today).id() + ".name"), Daily.stake(today).depth())
+        + "\n\n" + (best == null ? I18n.t("daily.none") : I18n.t("daily.best", best.hall(), Style.number(best.best())));
+    this.add(new UiButton(I18n.t("daily.title"), 0, -2, 160, 22, "button_blue", () -> this.go(() -> {
+      RunState run = Daily.start(today);
+      Session.run = run;
+      Session.daily = today;
+      Session.profile.runsStarted++;
+      Session.profile.save();
+      Session.achievements.runStarted();
+      return new KeepsakeStage(run);
+    })).withTooltip(this.tooltip, I18n.t("daily.title"), dailyTip));
+    this.add(new UiButton(I18n.t("collection.title"), 0, -26, 160, 22, "button_blue",
+        () -> this.go(CollectionStage::new)).withTooltip(this.tooltip, I18n.t("collection.title"),
+        I18n.t("collection.tip")));
     // the guided first plot; after it the run goes on like any other
-    this.add(new UiButton(I18n.t("title.tutorial"), 0, -10, 160, 22, "button_blue", () -> this.go(() -> {
-      boneyard.core.run.RunState run = boneyard.core.run.Tutorial.run();
+    this.add(new UiButton(I18n.t("title.tutorial"), 0, -50, 160, 22, "button_blue", () -> this.go(() -> {
+      RunState run = boneyard.core.run.Tutorial.run();
+      Session.daily = null;
       TableStage stage = new TableStage(run, boneyard.core.run.Tutorial.table(run));
       stage.startTutorial();
       return stage;
     })).withTooltip(this.tooltip, I18n.t("title.tutorial"), I18n.t("title.tutorial.tip")));
-    this.add(new UiButton(I18n.t("title.howto"), 0, -36, 160, 22, "button_blue",
+    this.add(new UiButton(I18n.t("title.howto"), 0, -74, 160, 22, "button_blue",
         () -> this.go(HowToStage::new)));
-    this.add(new UiButton(I18n.t("button.settings"), 0, -62, 160, 22, "button_blue",
+    this.add(new UiButton(I18n.t("button.settings"), 0, -98, 160, 22, "button_blue",
         () -> this.go(() -> new SettingsStage(TitleStage::new))));
-    this.add(new UiButton(I18n.t("title.quit"), 0, -88, 160, 22, () -> Window.getInstance().exit()));
+    this.add(new UiButton(I18n.t("title.quit"), 0, -122, 160, 22, () -> Window.getInstance().exit()));
     this.add(new Label(I18n.t("title.records", Session.profile.bestHall, Style.number(Session.profile.bestPlay),
-        Session.profile.runsWon), 0, -117, Style.TEXT, Style.MUTED).withShadow());
-    this.add(new Label(I18n.t("title.credits"), 0, -158, Style.TEXT, Style.MUTED).withShadow());
+        Session.profile.runsWon), 0, -146, Style.TEXT, Style.MUTED).withShadow());
+    this.add(new Label(I18n.t("title.credits"), 0, -166, Style.TEXT, Style.MUTED).withShadow());
     this.add(this.debugLabel);
     this.debugLabel.showText(Session.debug ? "debug" : "");
   }

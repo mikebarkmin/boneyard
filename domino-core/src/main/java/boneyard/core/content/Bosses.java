@@ -31,7 +31,16 @@ public final class Bosses {
    * @return a boss per hall: random regular bosses, the Boneyard King last
    */
   public static List<Boss> forRun(Random random, int halls) {
+    return forRun(random, halls, java.util.Set.of());
+  }
+
+  /**
+   * @param locked content ids still locked: a boss {@code boss:<id>} in it does not come
+   * @return a boss per hall: random regular bosses, the Boneyard King last
+   */
+  public static List<Boss> forRun(Random random, int halls, java.util.Set<String> locked) {
     List<Boss> pool = regular();
+    pool.removeIf(b -> locked.contains("boss:" + b.id()));
     Collections.shuffle(pool, random);
     List<Boss> result = new ArrayList<>(pool.subList(0, halls - 1));
     result.add(new BoneyardKing());

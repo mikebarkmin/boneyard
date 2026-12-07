@@ -3,12 +3,16 @@ package boneyard.core.scoring;
 import boneyard.core.content.Effect;
 import boneyard.core.model.Cell;
 import boneyard.core.model.CellType;
+import boneyard.core.model.Inlay;
+import boneyard.core.model.Placement;
 import boneyard.core.model.PlacedStone;
 import boneyard.core.model.Pos;
 import boneyard.core.model.Stone;
 import boneyard.core.run.TableState;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Scores one play. The order is fixed and visible to the player:
@@ -28,6 +32,8 @@ import java.util.List;
  */
 public final class ScoringEngine {
 
+  public static final String WAKE = "inlay.WAKE";
+
   /** Dice cells roll one of these Mult factors. */
   private static final double[] DICE = {0.5, 1, 1.5, 2, 3};
 
@@ -44,12 +50,9 @@ public final class ScoringEngine {
   }
 
   private static ScoreResult score(TableState table, List<PlacedStone> play, boolean preview) {
-    ScoreContext ctx = new ScoreContext(table, play, preview);
-    List<Effect> effects = table.effects();
-    for (Effect e : effects) {
-      e.beforeScoring(ctx);
-    }
+    ScoreContext ctx = prepare(table, play, preview);
     scorePatterns(ctx);
+    Set<PlacedStone> woken = new HashSet<>();
     for (PlacedStone stone : play) {
       boolean echo = isOn(ctx, stone, CellType.ECHO);
       scoreStone(ctx, stone);
@@ -57,8 +60,12 @@ public final class ScoringEngine {
         ctx.note("cell.ECHO", stone.first());
         scoreStone(ctx, stone);
       }
+      PlacedStone target = wakeTarget(stone.placement(), table.playNumber());
+      if (target != null && woken.add(target)) {
+        scoreWake(ctx, target);
+      }
     }
-    for (Effect e : effects) {
+    for (Effect e : table.effects()) {
       e.onScore(ctx);
     }
     // mistakes last: a broken joint halves everything the play built up
@@ -70,6 +77,54 @@ public final class ScoringEngine {
     long total = Math.round(ctx.points() * ctx.mult());
     return new ScoreResult(total, ctx.points(), ctx.mult(), ctx.souls(),
         ctx.triggered().isEmpty() ? EnumSet.noneOf(Pattern.class) : EnumSet.copyOf(ctx.triggered()), ctx.steps());
+  }
+
+  /** The stone that would wake and its base points before its inlay resolves. */
+  public record WakePreview(PlacedStone target, int points) {}
+
+  /** Previews the Wake bonus at a legal drop location without staging the stone. */
+  public static WakePreview previewWake(TableState table, Placement placement) {
+    int play = table.playNumber();
+    PlacedStone target = wakeTarget(placement, play);
+    if (target == null || table.pending().stream()
+        .anyMatch(stone -> wakeTarget(stone.placement(), play) == target)) {
+      return null;
+    }
+    ScoreContext ctx = prepare(table, table.pending(), true);
+    Pos joined = placement.end().pos();
+    Pos other = target.first().equals(joined) ? target.second() : target.first();
+    return new WakePreview(target, wakePoints(ctx, target, placement.endValue(), target.valueAt(other)));
+  }
+
+  private static ScoreContext prepare(TableState table, List<PlacedStone> play, boolean preview) {
+    ScoreContext ctx = new ScoreContext(table, play, preview);
+    for (Effect e : table.effects()) {
+      e.beforeScoring(ctx);
+    }
+    return ctx;
+  }
+
+  private static PlacedStone wakeTarget(Placement placement, int play) {
+    if (placement.stone().inlay() != Inlay.WAKE || placement.end() == null || placement.join().isBroken()) {
+      return null;
+    }
+    PlacedStone target = placement.end().owner();
+    return target.play() < play ? target : null;
+  }
+
+  private static void scoreWake(ScoreContext ctx, PlacedStone target) {
+    int points = wakePoints(ctx, target, target.valueAt(target.first()), target.valueAt(target.second()));
+    if (points == 0) {
+      ctx.note(WAKE, target.first());
+    } else {
+      ctx.addPoints(WAKE, points, target.first());
+    }
+    scoreInlay(ctx, target);
+  }
+
+  private static int wakePoints(ScoreContext ctx, PlacedStone target, int first, int second) {
+    int pips = ctx.isDoublesScoreZero() && first == second ? 0 : first + second;
+    return pips + target.stone().bonus();
   }
 
   private static boolean isOn(ScoreContext ctx, PlacedStone stone, CellType type) {
@@ -133,7 +188,11 @@ public final class ScoringEngine {
         default -> { }
       }
     }
-    // 3. its inlay
+    scoreInlay(ctx, placed);
+  }
+
+  private static void scoreInlay(ScoreContext ctx, PlacedStone placed) {
+    Stone stone = placed.stone();
     Pos at = placed.first();
     switch (stone.inlay()) {
       case GOLD -> ctx.addSouls("inlay.GOLD", 2, at);

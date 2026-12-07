@@ -34,6 +34,7 @@ public class TableChoiceStage extends BaseStage {
 
   public TableChoiceStage(RunState run) {
     super();
+    this.fx.relicAura(boneyard.game.view.BoardStyle.ofRelic(run.relic()));
     boneyard.game.Music.play(boneyard.game.Music.CRYPT);
     this.run = run;
     Session.run = run;
@@ -58,6 +59,11 @@ public class TableChoiceStage extends BaseStage {
     souls.setValue(run.souls());
     this.add(souls);
     this.add(new Label(I18n.t("choice.bag", run.bag().size()), -267, 14, Style.TEXT, Style.MUTED).withShadow());
+    Session.profile.seenBosses.add(run.currentBoss().id());
+    if (run.stake().depth() > 0) {
+      this.add(new Label(Names.stake(run.stake()), -267, -14, Style.TEXT, Style.MULT, TextAlign.CENTER, 100)
+          .withShadow());
+    }
     if (!boss) {
       Boss next = run.currentBoss();
       this.add(new Label(I18n.t("choice.upcoming"), 267, 84, Style.TEXT, Style.MUTED).withShadow());
@@ -129,19 +135,26 @@ public class TableChoiceStage extends BaseStage {
         }));
   }
 
-  /** A small map of the grid: one 4 px square per cell, walls dark. */
+  /** A small map of the grid: one 4 px square per cell, walls dark, the ground's own cells in colour. */
   private void drawMap(TableOffer offer, double x, double y) {
     String[] rows = offer.layout();
     double cell = 5;
     for (int r = 0; r < rows.length; r++) {
       for (int c = 0; c < rows[r].length(); c++) {
-        boolean wall = rows[r].charAt(c) == '#' || offer.modifier() == TableModifier.WALLED
+        char ch = rows[r].charAt(c);
+        boolean wall = ch == '#' || offer.modifier() == TableModifier.WALLED
             && Layouts.PILLARS[r].charAt(c) == '#';
         Sprite s = new Sprite();
         s.addCostume("c", Assets.ui("white"));
         s.setPosition(x + Math.round((c - (rows[r].length() - 1) / 2.0) * cell),
             y - Math.round((r - (rows.length - 1) / 2.0) * cell));
-        s.setTint(wall ? Style.INK : Style.FELT.withBrightness(60));
+        s.setTint(wall ? Style.INK : switch (ch) {
+          case '+' -> Style.MULT;
+          case '$' -> Style.SOULS;
+          case '2' -> Style.POINTS;
+          case '?' -> Style.BRASS_LIGHT;
+          default -> Style.FELT.withBrightness(60);
+        });
         s.disableHitbox();
         this.add(s);
       }

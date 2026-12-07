@@ -82,12 +82,23 @@ public final class HouseRules {
    * @return the rule, or null if every rule is excluded
    */
   public static HouseRule random(Random random, Set<String> exclude) {
+    return random(random, exclude, Set.of(), Set.of());
+  }
+
+  /**
+   * Picks a random rule, weighted by rarity, that is not in {@code exclude}; a rule in
+   * {@code favoured} (the build the player has begun, see {@link Builds}) weighs twice as much, and
+   * so does one in {@code owned}: a second copy is what merges a charm to the next tier.
+   *
+   * @return the rule, or null if every rule is excluded
+   */
+  public static HouseRule random(Random random, Set<String> exclude, Set<String> favoured, Set<String> owned) {
     List<HouseRule> pool = new ArrayList<>();
     int total = 0;
     for (HouseRule r : all()) {
       if (!exclude.contains(r.id())) {
         pool.add(r);
-        total += r.rarity().weight;
+        total += weight(r, favoured, owned);
       }
     }
     if (pool.isEmpty()) {
@@ -95,11 +106,15 @@ public final class HouseRules {
     }
     int roll = random.nextInt(total);
     for (HouseRule r : pool) {
-      roll -= r.rarity().weight;
+      roll -= weight(r, favoured, owned);
       if (roll < 0) {
         return r;
       }
     }
     return pool.get(pool.size() - 1);
+  }
+
+  private static int weight(HouseRule rule, Set<String> favoured, Set<String> owned) {
+    return rule.rarity().weight * (favoured.contains(rule.id()) ? 3 : owned.contains(rule.id()) ? 2 : 1);
   }
 }

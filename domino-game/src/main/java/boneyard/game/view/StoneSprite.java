@@ -1,5 +1,6 @@
 package boneyard.game.view;
 
+import boneyard.core.model.Inlay;
 import boneyard.core.model.Stone;
 import boneyard.game.Assets;
 import boneyard.game.Session;
@@ -25,6 +26,8 @@ public class StoneSprite extends Sprite {
   private boolean hovered;
   private boolean selected;
   private boolean marked;
+  private boolean spent;
+  private boolean wakePreview;
   private Runnable onClick;
 
   public StoneSprite(Stone stone, String theme) {
@@ -32,11 +35,15 @@ public class StoneSprite extends Sprite {
     this.theme = theme;
     this.addShader();
     this.refreshCostume();
-    if (Session.settings.quality == 0 && !stone.hasGhosts()) {
-      // low quality: no shader, except on stones with ghost pips, which only the shader shows
+    if (Session.settings.quality == 0 && !this.needsShader()) {
+      // Keep the markings that identify ghost pips and Wake inlays on Low.
       this.getShaders().reset();
       this.shaderOn = false;
     }
+  }
+
+  private boolean needsShader() {
+    return this.stone.hasGhosts() || this.stone.inlay() == Inlay.WAKE;
   }
 
   private void addShader() {
@@ -48,6 +55,7 @@ public class StoneSprite extends Sprite {
     this.shader.set("marked", 0.0);
     this.shader.set("ghost", 0.0);
     this.shader.set("broken", 0.0);
+    this.updateSpent();
     this.shader.set("light", 0.0, 0.0);
     this.shader.set("ghostA", 0);
     this.shader.set("ghostB", 0);
@@ -60,7 +68,7 @@ public class StoneSprite extends Sprite {
   /** Shows the stone as printed, with its ghost pips: in the hand, and after a tool changed it. */
   public void refreshCostume() {
     this.wear(Assets.stone(this.theme, this.stone));
-    if (!this.shaderOn && this.stone.hasGhosts()) {
+    if (!this.shaderOn && this.needsShader()) {
       this.addShader();
     }
     this.shader.set("inlay", this.stone.inlay().ordinal());
@@ -129,6 +137,31 @@ public class StoneSprite extends Sprite {
   /** A ghost that would break a joint turns red. */
   public void setBroken(boolean broken) {
     this.shader.set("broken", broken ? 1.0 : 0.0);
+  }
+
+  /** Mutes a stone whose play has already scored, keeping its pips opaque. */
+  public void setSpent(boolean spent) {
+    this.spent = spent;
+    this.updateSpent();
+  }
+
+  public void setWakePreview(boolean wakePreview) {
+    this.wakePreview = wakePreview;
+    this.updateSpent();
+  }
+
+  private void updateSpent() {
+    if (this.shaderOn) {
+      this.setTint(null);
+      this.shader.set("spent", this.spent ? 1.0 : 0.0);
+      this.shader.set("wakePreview", this.wakePreview ? 1.0 : 0.0);
+    } else if (this.wakePreview) {
+      this.setTint(145, 255, 224);
+    } else if (this.spent) {
+      this.setTint(173, 173, 173);
+    } else {
+      this.setTint(null);
+    }
   }
 
   public void setSelected(boolean selected) {

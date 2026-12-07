@@ -17,5 +17,7 @@ public enum Inlay {
   /** +5 points for every stone touching it on the grid. */
   EMBER,
   /** 1 in 3 chance for +8 Mult. */
-  LUCKY
+  LUCKY,
+  /** Scores the pips and inlay of the earlier stone this stone joins. */
+  WAKE
 }

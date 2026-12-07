@@ -59,6 +59,52 @@ public enum BagType {
       run.setKnocksBonus(1);
       run.setHandBonus(-1);
     }
+  },
+  /**
+   * The charnel house's double-nine: 55 stones up to nine pips. Big sums for Fives and big
+   * points, but a bag that is hard to steer.
+   */
+  CHARNEL("charnel") {
+    @Override
+    public void setup(RunState run) {
+      for (int a = 0; a <= 9; a++) {
+        for (int b = Math.max(a, 7); b <= 9; b++) {
+          run.bag().add(run.newStone(a, b));
+        }
+      }
+      run.setTargetFactor(1.0);
+    }
+  },
+  /**
+   * A thin set of polished jet: only the 13 stones whose numbers differ by one at most. Every
+   * stone matches its neighbours; the bag runs out fast, and Ossa starts with a gift of souls.
+   */
+  JET("jet") {
+    @Override
+    public void setup(RunState run) {
+      run.bag().removeIf(s -> Math.abs(s.top() - s.bottom()) > 1);
+      run.addSouls(4);
+      run.setTargetFactor(1.45);
+    }
+  },
+  /**
+   * Ash-grey bone with a ghost pip on one half of every stone: each stone counts two numbers at
+   * one end. One stone less in the hand and higher score lines.
+   */
+  ASH("ash") {
+    @Override
+    public void setup(RunState run) {
+      for (Stone s : run.bag()) {
+        boolean top = run.random().nextBoolean();
+        if (top && s.top() < Stone.MAX_PIPS || s.bottom() >= Stone.MAX_PIPS) {
+          s.setGhosts(1, 0);
+        } else {
+          s.setGhosts(0, 1);
+        }
+      }
+      run.setHandBonus(-1);
+      run.setTargetFactor(1.3);
+    }
   };
 
   /** The folder of the stone pictures. */

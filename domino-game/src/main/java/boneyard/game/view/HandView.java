@@ -181,7 +181,7 @@ public final class HandView {
   public Stone hovered() {
     for (Stone s : this.order) {
       StoneSprite sprite = this.sprites.get(s);
-      if (sprite != null && sprite.isHovered() && sprite.isVisible()) {
+      if (sprite != null && sprite.isVisible() && sprite.isTouchingMousePointer()) {
         return s;
       }
     }

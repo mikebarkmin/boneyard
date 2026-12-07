@@ -1,11 +1,13 @@
 // stone.frag - polished domino stones and their inlay materials.
 //
-//   inlay   0 none, 1 gold, 2 rotten, 3 iron, 4 wild, 5 ember, 6 lucky (same order as Inlay.java)
+//   inlay   0 none, 1 gold, 2 rotten, 3 iron, 4 wild, 5 ember, 6 lucky, 7 wake (same order as Inlay.java)
 //   light   where the light comes from, -1..1 (follows the mouse): moves the sheen
 //   hover   0..1, the stone is under the pointer or selected
 //   glow    0..1, flashes while the stone is being scored
 //   marked  0..1, the stone is marked to be knocked away (red)
 //   ghost   0..1, a preview of where the stone would go (translucent)
+//   wakePreview  0..1, a spent stone highlighted as a Wake target
+//   spent  0..1, a stone placed on an earlier play (muted and desaturated)
 //   broken  0..1, that preview would break a joint (the numbers do not match): it turns red
 //   ghostA, ghostB  ghost pips of the picture's top and bottom half: bit gy*3+gx of the 3 x 3 pip
 //           grid (the spots at x, y = 4, 9, 14 of a 20 x 20 half, two by two texels)
@@ -16,6 +18,8 @@ uniform float glow;
 uniform float marked;
 uniform float ghost;
 uniform float broken;
+uniform float spent;
+uniform float wakePreview;
 uniform int ghostA;
 uniform int ghostB;
 
@@ -71,6 +75,11 @@ void main() {
     vec2 cell = floor(uv * vec2(6.0, 12.0));
     float tw = step(0.93, hash(cell + floor(time * 2.0))) * smoothstep(0.35, 0.0, length(fract(uv * vec2(6.0, 12.0)) - 0.5));
     rgb += tw * vec3(0.7, 1.0, 0.6);
+  } else if (inlay == 7) {     // wake: a seam of teal light between the halves
+    float seam = step(abs(uv.y - 0.5), 0.05);
+    vec3 soul = vec3(0.32, 0.9, 0.77);
+    rgb = mix(rgb, rgb * soul, 0.42);
+    rgb = mix(rgb, soul, seam * (0.8 + 0.2 * sin(time * 4.0)));
   }
 
   // ghost pips: shimmering soul-teal dots in free pip spots, each pulsing in its own time
@@ -95,7 +104,10 @@ void main() {
     }
   }
 
-  rgb += sheen;
+  rgb += sheen * (1.0 - spent);
+  float grey = dot(clamp(rgb, 0.0, 1.0), vec3(0.299, 0.587, 0.114));
+  rgb = mix(rgb, vec3(grey * 0.68), spent);
+  rgb = mix(rgb, vec3(grey) * vec3(0.52, 1.0, 0.87), wakePreview);
   rgb += glow * vec3(0.45, 0.38, 0.18);
   rgb = mix(rgb, rgb * vec3(1.0, 0.45, 0.45) + vec3(0.25, 0.0, 0.0), marked * 0.7);
   float a = c.a * mix(1.0, 0.55, ghost);

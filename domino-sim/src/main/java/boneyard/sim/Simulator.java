@@ -13,11 +13,32 @@ import java.util.Locale;
  */
 public final class Simulator {
 
+  /** The depth every run is dug to: the fifth argument, 0 by default. */
+  private static boneyard.core.content.Stake stake = boneyard.core.content.Stake.SURFACE;
+
+  /** Starts a run with everything unlocked, as a player who has seen it all, and takes a keepsake. */
+  private static RunState start(BagType bag, long seed, Bot bot) {
+    RunState run = RunState.start(bag, seed, stake, java.util.Set.of());
+    bot.chooseKeepsake(run);
+    return run;
+  }
+
+  /** After a plot is won: the relic (after a boss), the shop, then on to the next plot and its event. */
+  private static void between(RunState run, Bot bot) {
+    if (!run.relicChoices().isEmpty()) {
+      bot.chooseRelic(run);
+    }
+    bot.shop(run.openShop(), run);
+    run.advance();
+    bot.chooseEvent(run);
+  }
+
   public static void main(String[] args) {
     int runs = args.length > 0 ? Integer.parseInt(args[0]) : 100;
     BagType bag = args.length > 1 ? BagType.valueOf(args[1]) : BagType.BONE;
     int beam = args.length > 2 ? Integer.parseInt(args[2]) : 6;
     String plan = args.length > 3 ? args[3] : "greedy";
+    stake = boneyard.core.content.Stake.ofDepth(args.length > 4 ? Integer.parseInt(args[4]) : 0);
     if (plan.equals("all")) {
       // one compact line per strategy and bag: can several builds win?
       System.out.println("strategy  bag      win%  avg crypt  endless avg/max  top charms of the winners");
@@ -39,7 +60,7 @@ public final class Simulator {
     int endlessMax = 0;
     long start = System.currentTimeMillis();
     for (int i = 0; i < runs; i++) {
-      RunState run = RunState.start(bag, 1000 + i);
+      RunState run = start(bag, 1000 + i, bot);
       while (!run.isOver()) {
         TableOffer offer = bot.chooseOffer(run);
         TableState table = run.startTable(offer);
@@ -51,8 +72,7 @@ public final class Simulator {
         if (!reward.won()) {
           break;
         }
-        bot.shop(run.openShop(), run);
-        run.advance();
+        between(run, bot);
       }
       reachedHall[run.isWon() ? halls + 1 : run.hall()]++;
       if (run.isWon()) {
@@ -66,13 +86,13 @@ public final class Simulator {
           if (!run.finishTable(table).won()) {
             break;
           }
-          bot.shop(run.openShop(), run);
-          run.advance();
+          between(run, bot);
         }
         endlessSum += run.hall();
         endlessMax = Math.max(endlessMax, run.hall());
       }
     }
+    System.out.printf(Locale.ROOT, "depth %d: ", stake.depth());
     System.out.printf(Locale.ROOT, "%d runs with the %s bag in %.1f s, win rate %.1f%%%n", runs, bag,
         (System.currentTimeMillis() - start) / 1000.0, 100.0 * wins / runs);
     for (int h = 1; h <= halls; h++) {
@@ -102,7 +122,7 @@ public final class Simulator {
     int[] keyHalls = {0};
     double[] keyFactor = {0};
     for (int i = 0; i < runs; i++) {
-      RunState run = RunState.start(bag, 1000 + i);
+      RunState run = start(bag, 1000 + i, bot);
       playOn(run, bot);
       hallSum += run.isWon() ? RunState.HALLS + 1 : run.hall();
       // the build's key charm (the first of its list): held at the end, and how strong it grew
@@ -110,9 +130,7 @@ public final class Simulator {
       run.rules().stream().filter(r -> r.id().equals(key)).findFirst().ifPresent(r -> {
         keyHeld[0]++;
         keyHalls[0] += run.hall();
-        Object[] st = r.state();
-        keyFactor[0] += st.length > 0 && st[0] instanceof Double d ? d
-            : 1 + 0.1 * run.bag().stream().filter(x -> x.inlay() != boneyard.core.model.Inlay.NONE).count();
+        keyFactor[0] += r.tier();
       });
       if (run.isWon()) {
         wins++;
@@ -126,7 +144,7 @@ public final class Simulator {
     }
     String top = held.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(4)
         .map(e -> e.getKey() + " " + e.getValue()).collect(java.util.stream.Collectors.joining(", "));
-    System.out.printf(Locale.ROOT, "%-9s %-7s %5.1f  %9.2f  %7s  key %s: held %3.0f%%, x%.2f at crypt %.1f  | %s%n",
+    System.out.printf(Locale.ROOT, "%-9s %-7s %5.1f  %9.2f  %7s  key %s: held %3.0f%%, tier %.1f at crypt %.1f  | %s%n",
         strategy.name(), bag, 100.0 * wins / runs, (double) hallSum / runs, wins == 0 ? "-"
             : String.format(Locale.ROOT, "%.1f/%d", (double) endlessSum / wins, endlessMax), strategy.keyCharm(),
         100.0 * keyHeld[0] / runs, keyHeld[0] == 0 ? 0 : keyFactor[0] / keyHeld[0],
@@ -141,8 +159,7 @@ public final class Simulator {
       if (!run.finishTable(table).won()) {
         return;
       }
-      bot.shop(run.openShop(), run);
-      run.advance();
+      between(run, bot);
     }
   }
 }

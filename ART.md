@@ -39,10 +39,12 @@ material, no anti-aliasing, no soft gradients.
 
 | Folder (under `assets/`)   | Size      | Name                         | Notes |
 |----------------------------|-----------|------------------------------|-------|
-| `rules/`                   | 32 × 32   | `<rule id>.png`              | ids are in `HouseRules.java`, e.g. `snake_eyes` |
+| `rules/`                   | 32 × 32   | `<rule id>.png`              | ids are in `HouseRules.java`, e.g. `snake_eyes`; the boss relics too (`content/relics/Relics.java`, e.g. `trowel`) |
 | `tools/`                   | 32 × 32   | `<tool id>.png`              | `chisel`, `saw`, `chalk`, … |
 | `bosses/`                  | 64 × 64   | `<boss id>.png`              | `mason`, `frost`, `king`, … |
 | `npc/`                     | 64 × 64   | `<id>.png`                   | portraits of characters who talk to you: `bone_artist`; from `art/pixel/src/npc` via `build_assets.py npc` |
+| `events/`                  | 64 × 64   | `<event id>.png`             | round night scenes of the events on the way: `grave_robber`, `damp_vault`, `gravedigger`, `bone_dice`, `vigil`, `wisp`, `coffin` |
+| `badges/`                  | 32 × 32   | `<id>.png`                   | small menu pictures: `depth` (the spade on the bag screen), `daily`, `collection` |
 | `cells/`                   | 20 × 20   | `<cell type>.png`            | objects lying on the ground: `bonus` (a candle), `gold`, `curse`, …, plus `fog`, `end`, `candidate`; mostly transparent |
 | `boards/<style>/`          | see below |                              | the place of a table |
 | `cells/restrict_*.png`     | 20 × 20   | `restrict_<kind>.png`        | a badge drawn over a cell, mostly transparent |
@@ -70,7 +72,8 @@ Edit a template, then run
 
 The themes match the starting bags, each a set carved from its own material: `bone` (ivory
 bone, ebony pips), `ebony` (black ebony, bone pips), `gilded` (yellowed bone, gold-leaf corners),
-`marrow` (bone stained red) and `ghost` (pale blue spectral bone). Every stone has the same few
+`marrow` (bone stained red), `ghost` (pale blue spectral bone), `charnel` (old grey-brown bone, the
+double-nine), `jet` (polished black jet with silver pips) and `ash` (ash-grey bone). Every stone has the same few
 pixels of grain, and every back shows a skull over crossed bones. A new theme needs a line in
 `THEMES` in `build_assets.py` and a bag in `BagType.java`.
 Inlays (gold, rotten, …) are not pictures: the stone shader (`shaders/stone.frag`) paints them.
@@ -139,8 +142,10 @@ the track per screen.
 
 Groups: `stones`, `cells`, `boards`, `npc`, `ui`, `logo`, `icons`.
 
-`icons` imports the rule, tool and boss pictures from `art/pixel/src/` (pixel art drawn on a grid
-and enlarged to 1024 × 1024; Codex made these from `art/pixel/CODEX_PIXEL_BRIEF.md`). The script
+`icons` imports the rule, tool, boss, event and badge pictures from `art/pixel/src/` (pixel art drawn
+on a grid and enlarged to 1024 × 1024; Codex made these from `art/pixel/CODEX_PIXEL_BRIEF.md`, the
+relics, events and badges from `CODEX_REPLAY_BRIEF.md`). Event scenes and badges also lose the
+purple fringe the magenta background leaves at their edge. The script
 finds the grid, takes one colour per block, snaps it to the palette and adds the outline (not for
 portraits). `--force` overwrites the whole group, hand-edited files included: to re-import a
 single icon, delete just that file in `assets/` and run `icons` without `--force`. You can
@@ -153,6 +158,6 @@ use this for your own art too: draw large on a 32 × 32 (or 64 × 64) grid with 
 
 The tour shows every screen for five seconds each, with a few moves already played, then
 the board of every boss, a big play scoring (soul fire, step 21) and the crypt choice in endless
-mode (step 22), a broken joint (step 23), stones with ghost pips (step 24) and the window after a plot, won and lost (steps 25, 26), and the patterns window with each pattern's example board (steps 27–35). `-Dtour.from=21` starts at a later step. In a table, F1 gives 20 souls and F3 wins
+mode (step 22), a broken joint (step 23), stones with ghost pips (step 24) and the window after a plot, won and lost (steps 25, 26), and the patterns window with each pattern's example board (steps 27–35), then the keepsakes (42), a boss's relics (43), every event (44–50), the collection (51–53) and a plot deep down with a relic (54), Ossa's window to level patterns (55), a boss's entrance (56) and a relic's aura at the screen's edges (57). `-Dtour.from=21` starts at a later step. In a table, F1 gives 20 souls and F3 wins
 the table at once (with `--debug`). With
 `--debug`, F12 then G on the title screen opens the shader gallery (all inlays and cell types).

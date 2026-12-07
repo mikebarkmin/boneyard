@@ -6,6 +6,7 @@ import boneyard.core.model.Stone;
 import boneyard.core.run.RunState;
 import boneyard.core.run.Shop;
 import boneyard.core.run.ShopItem;
+import boneyard.core.scoring.Pattern;
 
 import boneyard.game.Assets;
 import boneyard.game.I18n;
@@ -17,6 +18,7 @@ import boneyard.game.ui.IconSlot;
 import boneyard.game.ui.Input;
 import boneyard.game.ui.Label;
 import boneyard.game.ui.LockToggle;
+import boneyard.game.ui.Overlay;
 import boneyard.game.ui.Panel;
 import boneyard.game.ui.SoulCount;
 import boneyard.game.ui.UiButton;
@@ -30,19 +32,19 @@ import org.openpatch.scratch.Text;
 import org.openpatch.scratch.TextAlign;
 
 /**
- * The shop between plots: the bone artist's studio. She greets the player; her counter has five
- * spots (two charms, goods, an enchantment, a flash sheet), their descriptions as tooltips. A
- * bought spot stays empty; the sixth card rerolls the counter, dearer each time. An enchantment asks which stone of the bag gets it. On the
- * right: the player's charms (right-click to sell), tools and her services.
+ * The shop between plots: the bone artist's studio. She greets the player; her counter has six
+ * spots, each with any kind of offer (charm, enchantment, flash sheet, stone, tool, grave good),
+ * their descriptions as tooltips. A bought spot stays empty until a reroll, dearer each time. An
+ * enchantment asks which stone of the bag gets it. On the right: the player's charms (right-click to
+ * sell), tools and her services: grinding a stone away, levelling any pattern, rerolling, the bag.
  */
 public class ShopStage extends BaseStage {
 
   private static final double CARD_W = 122;
   private static final double CARD_H = 130;
-  /** Ossa's counter: two charms and the goods on top, the enchantment and the flash sheet below. */
-  private static final double[][] CARD_SPOTS = {{-242, 34}, {-111, 34}, {20, 34}, {-242, -102}, {-111, -102}};
-  /** The sixth spot: her flash book, to reroll the counter. */
-  private static final double[] REROLL_SPOT = {20, -102};
+  /** Ossa's counter: six spots in two rows. */
+  private static final double[][] CARD_SPOTS = {{-242, 34}, {-111, 34}, {20, 34}, {-242, -102}, {-111, -102},
+      {20, -102}};
   private static final int GREETINGS = 7;
 
   private final RunState run;
@@ -55,6 +57,7 @@ public class ShopStage extends BaseStage {
   private final List<IconSlot> toolSlots = new ArrayList<>();
   private final UiButton reroll;
   private final UiButton remove;
+  private final UiButton level;
 
   public ShopStage(RunState run) {
     super();
@@ -62,6 +65,7 @@ public class ShopStage extends BaseStage {
     this.run = run;
     this.shop = run.openShop();
     this.background.setStyle(BoardStyle.STUDIO);
+    this.fx.relicAura(BoardStyle.ofRelic(run.relic()));
     // the bone artist herself: portrait, name and a greeting (a different one each visit)
     Sprite portrait = new Sprite();
     portrait.addCostume("artist", Assets.portrait("bone_artist"));
@@ -81,37 +85,43 @@ public class ShopStage extends BaseStage {
     this.souls = new SoulCount(rx, 148, Style.TEXT_BIG).fitWidth(148);
     this.add(this.souls);
     this.add(new Label(I18n.t("table.rules"), rx, 119, Style.TEXT, Style.BRASS_LIGHT));
-    for (int i = 0; i < RunState.RULE_SLOTS; i++) {
+    for (int i = 0; i < run.ruleSlots(); i++) {
       final int index = i;
-      double sx = i < 3 ? rx - 38 + i * 38 : rx - 19 + (i - 3) * 38;
+      double sx = rx - 38 + (i % 3) * 38;
       IconSlot slot = new IconSlot(this.tooltip, sx, i < 3 ? 89 : 53);
       slot.setAction(() -> this.sell(index));
       this.ruleSlots.add(slot);
       this.add(slot);
     }
+    // the boss relic: its own slot, it cannot be sold
+    IconSlot relic = new IconSlot(this.tooltip, rx + 38, 53);
+    HouseRule held = run.relic();
+    relic.setIcon(held == null ? null : Assets.rule(held.id()));
+    relic.setInfo(held == null ? I18n.t("relic.slot") : I18n.t("relic.kind") + ": " + Names.rule(held),
+        held == null ? I18n.t("relic.slot.tip") : Names.ruleDesc(held));
+    relic.setTransparency(held == null ? 60 : 0);
+    this.add(relic);
     this.add(new Label(I18n.t("shop.sellhint"), rx, 24, Style.TEXT, Style.MUTED));
-    this.add(new Label(I18n.t("table.tools"), rx, -3, Style.TEXT, Style.BRASS_LIGHT));
+    this.add(new Label(I18n.t("table.tools"), rx, 0, Style.TEXT, Style.BRASS_LIGHT));
     for (int i = 0; i < RunState.TOOL_SLOTS; i++) {
-      IconSlot slot = new IconSlot(this.tooltip, rx - 19 + i * 38, -30);
+      IconSlot slot = new IconSlot(this.tooltip, rx - 19 + i * 38, -25);
       this.toolSlots.add(slot);
       this.add(slot);
     }
-    // the reroll card: Ossa leafs through her flash book for new designs
-    double kx = REROLL_SPOT[0];
-    double ky = REROLL_SPOT[1];
-    this.add(new Panel("card", kx, ky, CARD_W, CARD_H));
-    this.add(new Label(I18n.t("shop.reroll.kind"), kx, ky + 49, Style.TEXT, Style.MUTED));
-    this.add(new Label(I18n.t("shop.reroll.text"), kx, ky + 6, Style.TEXT, Style.BONE, TextAlign.CENTER, CARD_W - 20));
-    this.reroll = new UiButton("", kx, ky - 48, 104, 22, "button_blue", this::reroll);
-    this.reroll.withTooltip(this.tooltip, I18n.t("shop.reroll"), I18n.t("shop.reroll.tip"));
-    this.remove = new UiButton("", rx, -65, 158, 22, "button_blue", this::openRemove);
+    // her services: grind a stone away, level a pattern, reroll the counter, look into the bag
+    this.remove = new UiButton("", rx, -57, 158, 22, "button_blue", this::openRemove);
     this.remove.withTooltip(this.tooltip, I18n.t("shop.remove.title"), I18n.t("shop.remove.tip"));
-    this.add(this.reroll);
+    this.level = new UiButton(I18n.t("shop.level"), rx, -81, 158, 22, "button_blue", this::openLevels);
+    this.level.withTooltip(this.tooltip, I18n.t("shop.level"), I18n.t("shop.level.tip"));
+    this.reroll = new UiButton("", rx, -105, 158, 22, "button_blue", this::reroll);
+    this.reroll.withTooltip(this.tooltip, I18n.t("shop.reroll"), I18n.t("shop.reroll.tip"));
     this.add(this.remove);
-    this.add(new UiButton(I18n.t("button.bag"), rx, -91, 152, 22, "button_blue", () ->
+    this.add(this.level);
+    this.add(this.reroll);
+    this.add(new UiButton(I18n.t("button.bag"), rx, -129, 158, 22, "button_blue", () ->
         BagOverlay.show(this, this.openOverlay(BagOverlay.WIDTH, BagOverlay.HEIGHT), run, null, null,
             this::closeOverlay)));
-    this.add(new UiButton(I18n.t("shop.leave"), rx, -146, 152, 28, "button_green", this::leave));
+    this.add(new UiButton(I18n.t("shop.leave"), rx, -156, 158, 26, "button_green", this::leave));
     this.refresh();
   }
 
@@ -125,7 +135,12 @@ public class ShopStage extends BaseStage {
 
   private void leave() {
     this.run.advance();
-    this.go(() -> new TableChoiceStage(this.run));
+    if (this.run.event() != null) {
+      // something waits on the way
+      this.go(() -> new EventStage(this.run));
+    } else {
+      this.go(() -> new TableChoiceStage(this.run));
+    }
   }
 
   private void reroll() {
@@ -144,6 +159,35 @@ public class ShopStage extends BaseStage {
     this.shop.sellRule(this.run.rules().get(index));
     Sfx.play(this, Sfx.COIN, 90);
     this.refresh();
+  }
+
+  private static final double LEVEL_TOP = 90;
+  private static final double LEVEL_ROW = 24;
+
+  /** A window with every pattern: its level and value now, and a button to level it up. */
+  void openLevels() {
+    Overlay o = this.openOverlay(500, 300);
+    o.title(I18n.t("shop.level.title"), 120, Style.BRASS_LIGHT);
+    double y = LEVEL_TOP;
+    for (Pattern p : Pattern.values()) {
+      o.add(new Label(Names.pattern(p), -230, y, Style.TEXT, Style.BONE, TextAlign.LEFT, 0));
+      o.add(new Label(Names.patternValue(p, this.run.levels()), 90, y, Style.TEXT, Style.BRASS, TextAlign.RIGHT, 0)
+          .fitWidth(200));
+      UiButton up = o.add(new UiButton("", 172, y, 120, 20, "button_green", () -> {
+        if (this.shop.levelUp(p)) {
+          Sfx.play(this, Sfx.BUY, 90);
+          this.refresh();
+          this.openLevels();
+        } else {
+          Sfx.play(this, Sfx.DENY, 60);
+        }
+      }));
+      up.setPrice(I18n.t("shop.level.buy"), this.shop.levelPrice(p));
+      up.setEnabled(this.shop.canLevelUp(p));
+      o.hint(-130, y, 220, 22, Names.pattern(p), I18n.t("pattern." + p.name() + ".desc"));
+      y -= LEVEL_ROW;
+    }
+    o.button(I18n.t("button.close"), 0, -134, 120, this::closeOverlay);
   }
 
   private void openRemove() {
@@ -224,9 +268,11 @@ public class ShopStage extends BaseStage {
       if (i < rules.size()) {
         HouseRule r = rules.get(i);
         slot.setIcon(Assets.rule(r.id()));
+        slot.setTier(r.tier());
         slot.setInfo(Names.rule(r), Names.ruleDesc(r) + "\n" + I18n.t("shop.sell", Shop.sellPrice(r)));
       } else {
         slot.setIcon(null);
+        slot.setTier(0);
         slot.setInfo(null, null);
       }
     }
@@ -255,6 +301,14 @@ public class ShopStage extends BaseStage {
     this.cardTexts.clear();
     this.cardInfo.clear();
     List<ShopItem> spots = this.shop.spots();
+    for (ShopItem item : spots) {
+      // what Ossa shows is discovered, for the collection
+      if (item instanceof ShopItem.RuleItem r) {
+        Session.profile.seenRules.add(r.rule().id());
+      } else if (item instanceof ShopItem.ToolItem t) {
+        Session.profile.seenTools.add(t.tool().id());
+      }
+    }
     for (int i = 0; i < spots.size() && i < CARD_SPOTS.length; i++) {
       if (spots.get(i) == null) {
         // sold: an empty spot until the next reroll
@@ -293,9 +347,11 @@ public class ShopStage extends BaseStage {
     String desc;
     switch (item) {
       case ShopItem.RuleItem r -> {
-        kind = I18n.t("shop.kind.rule");
+        HouseRule into = this.run.mergeTarget(r.rule());
+        kind = into != null ? I18n.t("shop.kind.merge", Names.tier(into.tier() + 1)) : I18n.t("shop.kind.rule");
         name = Names.rule(r.rule());
-        desc = I18n.t("rarity." + r.rule().rarity().name()) + "\n" + Names.ruleDesc(r.rule());
+        desc = (into != null ? I18n.t("shop.merge", Names.tier(into.tier() + 1))
+            : I18n.t("rarity." + r.rule().rarity().name())) + "\n" + Names.ruleDesc(r.rule());
         this.icon(Assets.rule(r.rule().id()), x, y + 22);
       }
       case ShopItem.ToolItem t -> {
@@ -340,7 +396,8 @@ public class ShopStage extends BaseStage {
         this.icon(Assets.cell(c.cell()), x, y + 22);
       }
     }
-    this.text(new Label(kind, x, y + 49, Style.TEXT, Style.MUTED));
+    boolean merges = item instanceof ShopItem.RuleItem r && this.run.mergeTarget(r.rule()) != null;
+    this.text(new Label(kind, x, y + 49, Style.TEXT, merges ? Style.SOULS : Style.MUTED).fitWidth(CARD_W - 24));
     this.text(new Label(name, x, y - 6, Style.TEXT, Style.BONE, TextAlign.CENTER, CARD_W - 20));
     UiButton buy = new UiButton("", x, y - 48, 104, 22, "button_green",
         () -> this.buy(item, x, y));

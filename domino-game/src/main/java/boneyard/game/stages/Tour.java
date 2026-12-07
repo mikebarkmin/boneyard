@@ -22,7 +22,12 @@ import org.openpatch.scratch.Window;
  * A debug tour ({@code --tour}): shows every screen in turn, with a few greedy moves already
  * played, so all screens can be checked (or screenshotted) without clicking through a run.
  * Steps 0 to 10 are the screens, 11 to 20 the board of every boss, 21 a big play scoring (soul
- * fire), 22 the crypt choice deep in endless mode, 23 a stone held where it would break a joint.
+ * fire), 22 the crypt choice deep in endless mode, 23 a stone held where it would break a joint,
+ * 24 to 41 windows, hands and the tutorial (see the comments below), 42 the keepsakes, 43 a boss's
+ * relics, 44 to 50 every event, 51 to 53 the collection (charms, feats, history), 54 a plot deep
+ * down with a relic held.
+ *
+ * <p>The tour never saves the profile: its runs do not end up in the player's history.
  */
 public final class Tour {
 
@@ -37,6 +42,7 @@ public final class Tour {
   }
 
   private static void run() {
+    boneyard.game.Session.profile.readOnly = true;
     List<Supplier<Stage>> steps = new ArrayList<>();
     steps.add(TitleStage::new);
     steps.add(BagSelectStage::new);
@@ -72,8 +78,16 @@ public final class Tour {
     steps.add(() -> {
       RunState run = newRun();
       run.addSouls(40);
-      // the first charm held from an earlier visit: its padlock is closed
-      run.openShop().toggleHold(0);
+      // charms of higher tiers, numbered in their slots
+      run.rules().get(0).withTier(2);
+      run.rules().get(1).withTier(3);
+      // the first charm held from an earlier visit: its padlock is closed; one of its kind is
+      // already in a slot, so the card says they merge
+      boneyard.core.run.Shop open = run.openShop();
+      open.toggleHold(0);
+      if (open.spots().get(0) instanceof boneyard.core.run.ShopItem.RuleItem r) {
+        run.addRule(HouseRules.create(r.rule().id()).withTier(r.rule().tier()));
+      }
       return new ShopStage(run);
     });
     steps.add(() -> {
@@ -205,11 +219,74 @@ public final class Tour {
         return stage;
       });
     }
+    // the choices on the way (24 to 32)
+    steps.add(() -> new KeepsakeStage(newRun()));
+    steps.add(() -> {
+      RunState run = newRun();
+      winNext(run);
+      winNext(run);
+      TableState boss = run.startTable(run.offers().get(0));
+      boss.debugWin();
+      run.finishTable(boss);
+      return new RelicStage(run);
+    });
+    for (boneyard.core.content.GraveEvent e : boneyard.core.content.GraveEvent.values()) {
+      steps.add(() -> {
+        RunState run = newRun();
+        run.addSouls(8);
+        run.setEvent(e);
+        return new EventStage(run);
+      });
+    }
+    // the collection (33 to 35)
+    for (String tab : List.of("rules", "achievements", "history")) {
+      steps.add(() -> {
+        CollectionStage stage = new CollectionStage();
+        stage.showTab(tab);
+        return stage;
+      });
+    }
+    // deep down, with a relic (36)
+    steps.add(() -> {
+      RunState run = RunState.start(BagType.ASH, 42, boneyard.core.content.Stake.NARROW_GRAVE, java.util.Set.of());
+      run.setRelic(boneyard.core.content.relics.Relics.create("keystone"));
+      run.addRule(HouseRules.create("clockwork"));
+      TableState table = run.startTable(run.offers().get(1));
+      greedy(table, 2);
+      return new TableStage(run, table);
+    });
+    // step 55: Ossa's window to level any pattern
+    steps.add(() -> {
+      RunState run = newRun();
+      run.addSouls(30);
+      ShopStage shop = new ShopStage(run);
+      shop.openLevels();
+      return shop;
+    });
+    // step 56: a boss enters (the mirror), with the Frozen Heart's frost at the edges
+    steps.add(() -> {
+      RunState run = newRun();
+      run.setRelic(boneyard.core.content.relics.Relics.create("frozen_heart"));
+      TableState table = run.startTable(new TableOffer(TableKind.BOSS, TableModifier.PLAIN, Bosses.create("mirror"),
+          Layouts.OPEN, 900, 5));
+      TableStage stage = new TableStage(run, table);
+      stage.tourHoldIntro();
+      return stage;
+    });
+    // step 57: a plot with the Hoarder's Sack: gold glints at the edges
+    steps.add(() -> {
+      RunState run = newRun();
+      run.setRelic(boneyard.core.content.relics.Relics.create("sack"));
+      TableState table = run.startTable(run.offers().get(0));
+      greedy(table, 2);
+      return new TableStage(run, table);
+    });
     // -Dtour.from=21 starts at a later step
     for (int i = Integer.getInteger("tour.from", 0); i < steps.size(); i++) {
       Supplier<Stage> step = steps.get(i);
-      System.out.println("TOUR " + i);
-      Window.getInstance().setStage(step.get());
+      Stage stage = step.get();
+      System.out.println("TOUR " + i + " " + stage.getClass().getSimpleName());
+      Window.getInstance().setStage(stage);
       try {
         // the big play (21) needs longer: the whole combo plays out
         Thread.sleep((long) ((i == 21 ? 11 : SECONDS) * 1000));

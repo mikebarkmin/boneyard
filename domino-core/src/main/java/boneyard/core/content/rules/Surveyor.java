@@ -7,18 +7,22 @@ import boneyard.core.model.Pos;
 import boneyard.core.scoring.ScoreContext;
 import java.util.List;
 
-/** Every placed stone touching a wall gives +4 Mult. */
+/** Every placed stone touching a wall gives Mult. (tier I to IV: see {@link HouseRule}) */
 public final class Surveyor extends HouseRule {
 
   public Surveyor() {
     super("surveyor", Rarity.COMMON);
   }
 
+  private int mult() {
+    return this.tiered(4, 8, 13, 20);
+  }
+
   @Override
   public void onScore(ScoreContext ctx) {
     for (PlacedStone s : ctx.stones()) {
       if (touchesWall(ctx, s)) {
-        ctx.addMult(this.source(), 4, s.first());
+        ctx.addMult(this.source(), this.mult(), s.first());
       }
     }
   }
@@ -32,5 +36,9 @@ public final class Surveyor extends HouseRule {
       }
     }
     return false;
+  }
+  @Override
+  public Object[] state() {
+    return new Object[] {this.mult()};
   }
 }

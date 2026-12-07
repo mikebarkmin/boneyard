@@ -46,6 +46,92 @@ public final class Layouts {
       "#......#",
       "##....##"};
 
+  // ---- the grounds of ordinary plots: each plot of a crypt picks one ------------------------
+
+  public static final String[] CROSSING = {
+      "...##...",
+      "........",
+      "#......#",
+      "#......#",
+      "........",
+      "...##..."};
+
+  public static final String[] TOMB = {
+      "........",
+      "........",
+      "...##...",
+      "...##...",
+      "........",
+      "........"};
+
+  public static final String[] SLOPE = {
+      "......##",
+      ".......#",
+      "........",
+      "........",
+      "#.......",
+      "##......"};
+
+  public static final String[] CANDLES = {
+      "........",
+      ".+....+.",
+      "........",
+      "........",
+      ".+....+.",
+      "........"};
+
+  public static final String[] CHAPEL = {
+      "#......#",
+      "........",
+      "..+..+..",
+      "........",
+      "........",
+      "#......#"};
+
+  public static final String[] TREASURY = {
+      "$......$",
+      "........",
+      "...##...",
+      "........",
+      "........",
+      "$......$"};
+
+  public static final String[] GAMBLERS_ROW = {
+      "........",
+      "........",
+      "..?..?..",
+      "........",
+      "........",
+      "........"};
+
+  public static final String[] FENCES = {
+      "........",
+      "###.....",
+      "........",
+      "........",
+      ".....###",
+      "........"};
+
+  public static final String[] OSSUARY = {
+      "........",
+      "...2....",
+      ".#....#.",
+      "........",
+      "....2...",
+      "........"};
+
+  public static final String[] CORNER = {
+      "###.....",
+      "##......",
+      "#.......",
+      "........",
+      "........",
+      "........"};
+
+  /** The grounds an ordinary plot can have: the open field twice as often as any other. */
+  public static final java.util.List<String[]> ORDINARY = java.util.List.of(OPEN, OPEN, DIAMOND, CROSSING, TOMB,
+      SLOPE, CANDLES, CHAPEL, TREASURY, GAMBLERS_ROW, FENCES, OSSUARY, CORNER);
+
   private Layouts() {}
 
   public static Grid build(String[] template) {

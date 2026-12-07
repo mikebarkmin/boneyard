@@ -70,10 +70,14 @@ public final class TableState {
     this.drawRandom = run.stream("draw", run.hall(), offer.kind().ordinal());
     this.grid = Grid.fromTemplate(offer.layout());
     this.effects.addAll(run.rules());
+    if (run.relic() != null) {
+      this.effects.add(run.relic());
+    }
     if (offer.boss() != null) {
       this.effects.add(offer.boss());
     }
     this.effects.add(offer.modifier());
+    this.effects.add(run.stake());
 
     JoinRules rules = JoinRules.CLASSIC;
     int hand = RunState.BASE_HAND + run.handBonus();
@@ -86,6 +90,9 @@ public final class TableState {
       plays += e.playsDelta();
       knocks += e.knocksDelta();
       perPlay += e.stonesPerPlayDelta();
+    }
+    if (offer.kind() == TableKind.BOSS) {
+      plays += run.stake().bossPlaysDelta();
     }
     this.joinRules = rules;
     this.handSize = Math.max(3, hand);
@@ -136,7 +143,7 @@ public final class TableState {
     return this.drawPile;
   }
 
-  /** @return house rules (left to right), then the boss, then the table modifier */
+  /** @return house rules (left to right), the relic, the boss, the table modifier, then the depth */
   public List<Effect> effects() {
     return Collections.unmodifiableList(this.effects);
   }
@@ -347,20 +354,19 @@ public final class TableState {
   }
 
   public boolean canKnock() {
-    return this.knocksLeft > 0 && this.pending.isEmpty() && !this.isOver();
+    return this.knocksLeft > 0 && !this.hand.isEmpty() && !this.isOver();
   }
 
-  /** Throws up to three stones away and draws new ones. */
+  /** Replaces up to three stones from the hand, leaving staged stones on the grid. */
   public void knock(List<Stone> stones) {
     if (!this.canKnock() || stones.isEmpty() || stones.size() > MAX_KNOCK) {
       throw new IllegalStateException("Cannot knock now");
     }
-    List<Stone> knocked = new ArrayList<>();
-    for (Stone s : stones) {
-      if (this.hand.remove(s)) {
-        knocked.add(s);
-      }
+    List<Stone> knocked = List.copyOf(stones);
+    if (!this.hand.containsAll(knocked) || new LinkedHashSet<>(knocked).size() != knocked.size()) {
+      throw new IllegalArgumentException("Only distinct stones from the hand can be buried");
     }
+    this.hand.removeAll(knocked);
     this.knocksLeft--;
     this.draw(knocked.size());
     for (Effect e : this.effects) {
@@ -478,6 +484,34 @@ public final class TableState {
     Collections.shuffle(candidates, this.random);
     for (int i = 0; i < count && i < candidates.size(); i++) {
       this.grid.cell(candidates.get(i)).setType(type);
+    }
+  }
+
+  /**
+   * Lays a stone from no bag in the middle of the empty grid, as if from an earlier game: the
+   * first stone of the plot must join it. Used by the "old grave" plot.
+   */
+  public void layOldStone(Stone stone) {
+    List<Placement> moves = this.legalMoves(stone);
+    Placement best = null;
+    double bestDistance = Double.MAX_VALUE;
+    double cx = (this.grid.width() - 1) / 2.0;
+    double cy = (this.grid.height() - 1) / 2.0;
+    for (Placement p : moves) {
+      Cell a = this.grid.cell(p.first());
+      Cell b = this.grid.cell(p.second());
+      if (a.type() != CellType.NORMAL || b.type() != CellType.NORMAL || p.first().y() != p.second().y()) {
+        continue;
+      }
+      double d = Math.abs((p.first().x() + p.second().x()) / 2.0 - cx) + Math.abs(p.first().y() - cy);
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = p;
+      }
+    }
+    if (best != null) {
+      this.grid.place(best, 0);
+      this.grid.commit();
     }
   }
 

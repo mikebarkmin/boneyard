@@ -4,7 +4,9 @@ package boneyard.core.content;
 public enum Rarity {
   COMMON(5, 60),
   UNCOMMON(7, 30),
-  RARE(9, 10);
+  RARE(9, 10),
+  /** A boss relic: never in the shop, only chosen after a boss. */
+  RELIC(0, 0);
 
   public final int price;
   /** Relative chance to be offered. */

@@ -10,18 +10,22 @@ import boneyard.core.run.TableState;
 import boneyard.core.scoring.ScoreContext;
 import java.util.List;
 
-/** The first negative cell you cover each table turns into a bonus cell. */
+/** The first negative cells you cover each table turn into bonus cells. (tier I to IV: see {@link HouseRule}) */
 public final class Purifier extends HouseRule {
 
   public Purifier() {
     super("purifier", Rarity.UNCOMMON);
   }
 
-  private boolean used;
+  private int used;
+
+  private int cells() {
+    return this.tiered(1, 2, 3, 5);
+  }
 
   @Override
   public void onTableStart(TableState table) {
-    this.used = false;
+    this.used = 0;
   }
 
   @Override
@@ -32,12 +36,16 @@ public final class Purifier extends HouseRule {
     for (PlacedStone s : ctx.stones()) {
       for (Pos p : List.of(s.first(), s.second())) {
         Cell cell = ctx.grid().cell(p);
-        if (!this.used && cell.type().isNegative()) {
+        if (this.used < this.cells() && cell.type().isNegative()) {
           cell.setType(CellType.BONUS);
-          this.used = true;
+          this.used++;
           ctx.note(this.source(), p);
         }
       }
     }
+  }
+  @Override
+  public Object[] state() {
+    return new Object[] {this.cells()};
   }
 }

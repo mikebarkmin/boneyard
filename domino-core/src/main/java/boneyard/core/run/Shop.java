@@ -35,21 +35,19 @@ public final class Shop {
 
   /** What the bone artist can work into a stone, and what it costs before discounts. */
   private static final Inlay[] ENCHANTMENTS = {Inlay.GOLD, Inlay.ROTTEN, Inlay.IRON, Inlay.WILD, Inlay.EMBER,
-      Inlay.LUCKY};
+      Inlay.LUCKY, Inlay.WAKE};
 
   /** @return the price of an enchantment before the bag's discount */
   public static int enchantPrice(Inlay inlay) {
     return switch (inlay) {
       case IRON -> 3;
       case GOLD, EMBER -> 4;
-      case ROTTEN, LUCKY -> 5;
+      case ROTTEN, LUCKY, WAKE -> 5;
       case WILD -> 6;
       case NONE -> 0;
     };
   }
 
-  private static final Pattern[] BOOKLETS = {Pattern.FIVES, Pattern.BERGEN, Pattern.DOUBLE_BERGEN, Pattern.LOCK,
-      Pattern.CHAIN, Pattern.SPINNER, Pattern.BLANK_WALL, Pattern.MATADOR};
 
   private final RunState run;
   private final Random random;
@@ -65,60 +63,89 @@ public final class Shop {
     this.fill();
   }
 
+  /**
+   * @return the tier of a charm on the counter: only tier I in the first two crypts, then now and
+   *     then a higher one (it costs what its copies would), tier IV only in endless mode
+   */
+  private int rollTier() {
+    double roll = this.random.nextDouble();
+    int hall = this.run.hall();
+    if (hall > RunState.HALLS && roll < 0.03) {
+      return 4;
+    }
+    if (hall >= 5 && roll < (hall >= 7 ? 0.12 : 0.06)) {
+      return 3;
+    }
+    if (hall >= 3 && roll < (hall >= 7 ? 0.4 : hall >= 5 ? 0.3 : 0.15)) {
+      return 2;
+    }
+    return 1;
+  }
+
   private int price(int base) {
     return Math.max(1, base - this.run.shopDiscount());
   }
 
   /** The number of offers on Ossa's counter. A bought offer leaves its spot empty until a reroll. */
-  public static final int SPOTS = 5;
+  public static final int SPOTS = 6;
+
+  /** How often each kind of offer fills a spot: charm, enchantment, stone, tool, grave good. */
+  private static final int[] KIND_WEIGHTS = {45, 20, 13, 10, 12};
 
   /**
-   * Fills the counter: two charms, one enchantment, one flash sheet and one piece of goods (a stone,
-   * a tool or a grave good, by chance). Few spots, as in a roguelike shop: what is missing is found
-   * by rerolling, and every reroll in a visit costs more than the last. A held spot keeps its offer
-   * (see {@link #toggleHold}); the random numbers are drawn all the same, so holding changes nothing
-   * else on the counter.
+   * Fills the counter: six spots, each with an offer of any kind (a charm, an enchantment, a stone,
+   * a tool or a grave good), drawn by {@link #KIND_WEIGHTS}. The Reliquary doubles
+   * the chance of enchantments. Few spots, as in a roguelike shop: what is missing is found by
+   * rerolling, and every reroll in a visit costs more than the last. A held spot keeps its offer (see
+   * {@link #toggleHold}); the random numbers are drawn all the same, so holding changes nothing else
+   * on the counter. Patterns are levelled at Ossa's, any of them, through {@link #levelUp}.
    */
   private void fill() {
     List<ShopItem> held = this.run.heldOffers();
-    Set<String> exclude = new HashSet<>();
-    for (HouseRule r : this.run.rules()) {
-      exclude.add(r.id());
-    }
-    for (ShopItem item : held) {
-      if (item instanceof RuleItem r) {
-        exclude.add(r.rule().id());
-      }
-    }
-    List<ShopItem> fresh = new ArrayList<>();
-    for (int i = 0; i < 2; i++) {
-      HouseRule rule = HouseRules.random(this.random, exclude);
-      if (rule != null) {
-        exclude.add(rule.id());
-      }
-      fresh.add(rule == null ? null : new RuleItem(rule, this.price(rule.price())));
-    }
+    Set<String> exclude = new HashSet<>(this.run.lockedOf("rule:"));
+    exclude.addAll(this.run.maxedCharms());
     List<Inlay> enchantments = new ArrayList<>(List.of(ENCHANTMENTS));
     Collections.shuffle(enchantments, this.random);
-    // the goods: the Reliquary wants enchanted stones, so with it they are a second enchantment
     boolean reliquary = this.run.rules().stream().anyMatch(r -> r.id().equals("reliquary"));
-    int goods = this.random.nextInt(3);
+    int[] weights = KIND_WEIGHTS.clone();
     if (reliquary) {
-      fresh.add(new EnchantItem(enchantments.get(1), this.price(enchantPrice(enchantments.get(1)))));
-    } else if (goods == 0) {
-      fresh.add(this.randomStone());
-    } else if (goods == 1) {
-      ToolType tool = ToolType.values()[this.random.nextInt(ToolType.values().length)];
-      fresh.add(new ToolItem(tool, this.price(tool.price)));
-    } else {
-      CellType[] cells = CellType.shopTypes();
-      CellType cell = cells[this.random.nextInt(cells.length)];
-      fresh.add(new CellItem(cell, this.price(cell == CellType.ECHO ? 7 : 5)));
+      weights[1] *= 2;
     }
-    fresh.add(new EnchantItem(enchantments.get(0), this.price(enchantPrice(enchantments.get(0)))));
-    // one flash sheet: levels are the steady way to grow (like planets)
-    Pattern sheet = BOOKLETS[this.random.nextInt(BOOKLETS.length)];
-    fresh.add(new BookletItem(sheet, this.price(3)));
+    if (!this.run.hasToolSlot()) {
+      weights[3] = 0;
+    }
+    int total = 0;
+    for (int w : weights) {
+      total += w;
+    }
+    List<ShopItem> fresh = new ArrayList<>();
+    for (int i = 0; i < SPOTS; i++) {
+      int roll = this.random.nextInt(total);
+      int kind = 0;
+      while (roll >= weights[kind]) {
+        roll -= weights[kind];
+        kind++;
+      }
+      fresh.add(switch (kind) {
+        case 0 -> this.randomCharm(exclude);
+        case 1 -> {
+          Inlay inlay = enchantments.isEmpty() ? ENCHANTMENTS[this.random.nextInt(ENCHANTMENTS.length)]
+              : enchantments.remove(0);
+          yield new EnchantItem(inlay, this.price(enchantPrice(inlay)));
+        }
+        case 2 -> this.randomStone();
+        case 3 -> {
+          List<ToolType> tools = this.run.availableTools();
+          ToolType tool = tools.get(this.random.nextInt(tools.size()));
+          yield new ToolItem(tool, this.price(tool.price));
+        }
+        default -> {
+          CellType[] cells = CellType.shopTypes();
+          CellType cell = cells[this.random.nextInt(cells.length)];
+          yield new CellItem(cell, this.price(cell == CellType.ECHO ? 7 : 5));
+        }
+      });
+    }
     this.items.clear();
     this.spots.clear();
     for (int i = 0; i < SPOTS; i++) {
@@ -129,6 +156,37 @@ public final class Shop {
         this.items.add(item);
       }
     }
+  }
+
+  /** @return a charm for the counter, of a rolled tier, not one already on it; null if none is left */
+  private RuleItem randomCharm(Set<String> exclude) {
+    HouseRule rule = HouseRules.random(this.random, exclude, this.run.favouredCharms(), this.run.ownedCharms());
+    int tier = this.rollTier();
+    if (rule == null) {
+      return null;
+    }
+    exclude.add(rule.id());
+    rule.withTier(tier);
+    return new RuleItem(rule, this.price(rule.price()));
+  }
+
+  /** @return what levelling a pattern up costs here: 4 souls at level 1, one more for every level */
+  public int levelPrice(Pattern pattern) {
+    return this.price(3 + this.run.levels().get(pattern));
+  }
+
+  /** @return whether a pattern can be levelled up now */
+  public boolean canLevelUp(Pattern pattern) {
+    return this.run.souls() >= this.levelPrice(pattern);
+  }
+
+  /** Levels a pattern up by one, whatever is on the counter: Ossa always has flash sheets to work from. */
+  public boolean levelUp(Pattern pattern) {
+    if (!this.canLevelUp(pattern) || !this.run.spend(this.levelPrice(pattern))) {
+      return false;
+    }
+    this.run.levels().levelUp(pattern, 1);
+    return true;
   }
 
   /** @return the counter, spot by spot: an offer, or null where one was bought */
@@ -167,8 +225,7 @@ public final class Shop {
     Stone stone = this.run.newStone(this.random.nextInt(max + 1), this.random.nextInt(max + 1));
     int price = 3;
     if (this.random.nextInt(5) < 2) {
-      Inlay[] inlays = {Inlay.GOLD, Inlay.ROTTEN, Inlay.IRON, Inlay.WILD, Inlay.EMBER, Inlay.LUCKY};
-      stone.setInlay(inlays[this.random.nextInt(inlays.length)]);
+      stone.setInlay(ENCHANTMENTS[this.random.nextInt(ENCHANTMENTS.length)]);
       price += 2;
     }
     if (this.random.nextInt(4) == 0) {
@@ -189,7 +246,7 @@ public final class Shop {
       return false;
     }
     return switch (item) {
-      case RuleItem r -> this.run.hasRuleSlot();
+      case RuleItem r -> this.run.canTakeRule(r.rule());
       case ToolItem t -> this.run.hasToolSlot();
       default -> true;
     };
@@ -225,6 +282,11 @@ public final class Shop {
     stone.setInlay(item.inlay());
     this.sold(item);
     return true;
+  }
+
+  /** @return the run this shop belongs to */
+  public RunState run() {
+    return this.run;
   }
 
   public int rerollPrice() {

@@ -6,6 +6,7 @@ import boneyard.core.model.Pos;
 import boneyard.core.scoring.Pattern;
 import boneyard.core.scoring.ScoreResult;
 import boneyard.core.scoring.ScoreStep;
+import boneyard.core.scoring.ScoringEngine;
 import boneyard.game.I18n;
 import boneyard.game.Names;
 import boneyard.game.Session;
@@ -204,7 +205,8 @@ final class ScoreAnimator {
     String source = step.source();
     double[] at = this.where(step);
     String caption = this.caption(source);
-    Color captionColor = source.startsWith("pattern.") ? Style.BRASS_LIGHT
+    boolean wake = source.equals(ScoringEngine.WAKE);
+    Color captionColor = wake ? Style.SOULS : source.startsWith("pattern.") ? Style.BRASS_LIGHT
         : source.startsWith("boss.") || source.startsWith("disabled.") ? Style.BAD : Style.BONE;
 
     if (step.points() != 0) {
@@ -249,6 +251,11 @@ final class ScoreAnimator {
       this.stage.playSound(source.contains("ROTTEN") ? Sfx.CRUMBLE : Sfx.TICK, 70);
     }
 
+    if (wake) {
+      this.stage.playSound(Sfx.FIRE, 70);
+      this.fx.sparks(at[0], at[1], Style.SOULS, 12);
+    }
+
     // make the source of the step light up
     if (step.at() != null) {
       this.grid.cellAt(step.at()).pulse();
@@ -256,6 +263,9 @@ final class ScoreAnimator {
       if (placed != null) {
         StoneSprite sprite = this.grid.spriteOf(placed);
         if (sprite != null) {
+          if (wake) {
+            sprite.setSpent(false);
+          }
           sprite.glow();
         }
       }
@@ -269,6 +279,10 @@ final class ScoreAnimator {
   }
 
   private IconSlot ruleSlotFor(String id) {
+    HouseRule relic = this.stage.table().run().relic();
+    if (relic != null && relic.id().equals(id)) {
+      return this.stage.relicSlot();
+    }
     List<HouseRule> rules = this.stage.table().run().rules();
     for (int i = 0; i < rules.size(); i++) {
       if (rules.get(i).id().equals(id)) {

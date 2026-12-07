@@ -52,7 +52,7 @@ RUN ─► Hall 1 ─► Hall 2 ─► … ─► Hall 8 ─► Victory (endless
 - You have **4 plays** and **3 knocks**.
   - **Play:** place 1–3 stones, each touching an open end (drag them from the hand onto the board,
     or click a stone, then a cell). Then the board is **scored once**.
-  - **Bury** (*Verscharren*, `knock` in the code): discard up to 3 stones from your hand and redraw.
+  - **Bury** (*Verscharren*, `knock` in the code): discard up to 3 stones from your hand and redraw. Staged stones stay on the board.
     It began as the classic domino "knock"/pass; the name now says what it does and fits the graveyard.
 - Reach the **score line** before your plays run out, or the run ends.
 - A stone that does not match still goes down, with a **broken joint**: every broken joint halves
@@ -138,15 +138,32 @@ table of a crypt ×1.5, the boss ×2, the King ×2). Adding points cannot keep u
 
 - **Pattern levels** (flash sheets, one on each counter of Ossa's): each level adds points *and* +2 or +3
   Mult, so a pattern you build on grows like a Balatro planet.
-- **+Mult charms** that grow: *Tally Marks* (+1 Mult per table won since it was bought).
-- **×Mult charms**: *Clockwork*, *Lucky Seven*, *Grave Choir* (×1.25 per pattern that scored, so
-  combos multiply), and the growing ones *Ossuary* (×0.5 more per boss beaten) and *Hungry Grave*
-  (×0.1 more every time Fives scores). A growing charm shows its current strength in its text.
+- **Charm tiers** (Dec 2026, after Brotato's weapons): every charm has a tier, I to IV. Buying a
+  charm you hold at the same tier merges the two into the next tier, in one slot (and a merge can
+  cascade: a tier I bought next to a tier I and a tier II becomes a tier III). The numbers of a tier
+  roughly double: +4/+8/+13/+20 Mult, x2/x2.5/x3.25/x4.5, and a tier costs what its copies would
+  (×1, 2, 4, 8). The build charms also grow each time their pattern scores, faster on a higher
+  tier, and a merge keeps the growth of both: a copy bought later is never wasted. Ossa offers a charm
+  you hold twice as often (so a second copy turns up), one of the build you have begun three times as
+  often, from crypt 3 on now and then a charm of a
+  higher tier, tier IV only in endless mode, and never one held only at tier IV.
+- **×Mult charms**: *Clockwork*, *Lucky Seven*, *Grave Choir* (×1.35 per pattern that scored, so
+  combos multiply), *Ossuary* (×0.5 more per boss beaten in the run), *Tally Marks* (+1 Mult per
+  plot won in the run).
 - **One growing ×Mult charm per build**, so every way of playing has its own engine (see 1.3a):
-  *Hungry Grave* (Fives), *Mourners* (×0.15 more whenever a Bergen pattern scores), *Funeral
-  Procession* (×0.05 more per stone of a play in which Chain scores), *Seventh Seal* (×0.1 more per
-  joint that sums to 7), *Reliquary* (×0.3 per enchanted stone in the bag; Ossa then offers a second
-  enchantment instead of a tool).
+  *Hungry Grave* (×0.1 more every time Fives scores), *Mourners* (×0.2 more whenever a Bergen
+  pattern scores), *Funeral Procession* (×0.05 more per stone of a play in which Chain scores),
+  *Seventh Seal* (×0.1 more per joint that sums to 7), *Crossroads* (×0.25 more per open end beyond
+  three when Spinner scores), *Bare Bones* (×0.04 more per plain stone placed); all share
+  `GrowingCharm`. At tier I they start at ×1; tiers II, III and IV start at ×1.3, ×1.7 and ×2.3 and grow
+  1.3, 1.7 and 2.3 times as fast. A fixed start without growth was tried first (Dec 2026): the
+  simulated Bergen and Spinner builds fell to 1–2 %, so the growth came back. The steady ones:
+  *Pauper's Grave* and *Reliquary* (×0.3 per enchanted stone in the bag; enchantments then come up
+  twice as often).
+- **Ossa's counter**: six spots, each with any kind of offer (charm 36 %, enchantment 22 %, stone
+  15 %, tool 12 %, grave good 15 %), a reroll that costs more each time, and two services: grinding
+  a stone away, and **levelling any pattern** (3 souls plus its level). Flash
+  sheets are no longer sold; one is still among the keepsakes (two levels at once).
 - **Enchanted stones**: rotten ×2, wishbone +8 Mult, and so on.
 
 ### 1.3a Builds and replayability
@@ -158,16 +175,16 @@ and keeps) with every bag, and prints the win rate, the crypt reached, the endle
 often the build found its key charm and how strong it grew. One strategy runs with
 `-Dexec.args="200 BONE 6 chain"`, the old shop-everything bot with no fourth argument.
 
-| Build | Key charm | Win rate (bot, by bag; 5-spot shop) | Best with |
+| Build | Key charm | Win rate (bot, by bag, surface; Dec 2026 with tiers, open counter, levelling) | Best with |
 |---|---|---|---|
-| Fives | Muggins, Hungry Grave | 2.5–10 % | Gilded |
-| Bergen | Mourners | 0.5–10.5 % | Gilded, Marrow |
-| Chain | Funeral Procession | 8–17 % | Ghost, Bone |
-| ×Mult | Grave Choir, Ossuary, Clockwork | 3.5–13 % | Gilded |
-| Matador | Seventh Seal | 10–22.5 % | Gilded, Ebony |
-| Stones | Reliquary | 0–14 % | Gilded |
-| Spinner | Crossroads, Pauper's Grave | 1–5.5 % | Ghost |
-| Plain | Bare Bones | 1–6 % | Ghost, Gilded |
+| Fives | Muggins, Hungry Grave | 28–63 % | Gilded, Ghost |
+| Bergen | Mourners | 11–33 % | Gilded, Ghost |
+| Chain | Funeral Procession | 24–56 % | Gilded, Bone |
+| ×Mult | Grave Choir, Ossuary, Clockwork | 9–36 % | Gilded, Marrow |
+| Matador | Seventh Seal | 13–40 % | Ebony, Gilded |
+| Stones | Reliquary | 23–46 % | Gilded, Ash |
+| Spinner | Crossroads, Pauper's Grave | 3–35 % | Jet, Ash |
+| Plain | Bare Bones | 20–53 % | Charnel, Gilded |
 
 For the starters there are three charms of their own: *Crossroads* (×0.2 more per open end beyond
 three whenever Spinner scores: the Ghost bag starts with Spinner at level 3), *Pauper's Grave* (×0.5
@@ -175,7 +192,14 @@ Mult per stone the hand holds fewer than 7: the small hands of Ebony and Ghost b
 and *Bare Bones* (×0.04 more per plain stone placed: the plain Bone bag's engine, the opposite of
 Reliquary, so enchanting becomes a choice).
 
-What it showed (Dec 2026): before every build had a growing ×Mult charm, only Fives and ×Mult
+With keepsakes, relics, events and Ossa leaning towards the build (Dec 2026) every build wins
+on some bag, from about 5 % to 50 %; a build now holds its key charm in 65–85 % of runs (it was
+about half). The surface became easier on purpose: the depths take it back. The Chain build on
+the Bone bag wins 31 % at the surface, 18–20 % at depths 2 to 4, 5 % at depth 6 and 2 % at
+depth 8 (`… exec:java -Dexec.args="100 BONE 6 chain 8"`). Still weakest: Spinner without the
+Ghost, Jet or Ash bag, and the ×Mult build on the plain bags.
+
+Earlier (Dec 2026): before every build had a growing ×Mult charm, only Fives and ×Mult
 ever won; Bergen, Chain, Matador and Stones builds all died in crypts 5–7, where flat +Mult falls
 behind the curve. Builds win when they find their key charm (about half the runs do); a winner
 holds it nearly always. The bot is weak, so these are floors: a person wins more often.
@@ -231,7 +255,8 @@ as Luck be a Landlord does.
 
 ### 2.1 House rules (passive, 5 slots, ~40 at 1.0)
 
-These are permanent rule changes, ordered left to right. Examples:
+These are permanent rule changes, ordered left to right, each with a tier from I to IV (see 1.3:
+two of the same kind and tier merge). Early ideas, many since changed:
 
 - **Matador's Code:** joints may also match when they sum to 7. Each Matador joint gives +1 mult.
 - **Muggins:** Fives scores twice, but Bergen is disabled.
@@ -257,6 +282,8 @@ These upgrade or decorate individual stones in your bag. They are shown as overl
 - **Mirror:** copies the inlay of the stone it is attached to.
 - **Ember:** +5 points for each adjacent stone on the board. This is a spatial effect.
 - **Echo:** triggers again if it is still an open end next play.
+- **Wake** (*Erwecken*): a matching joint scores the directly joined older stone's pips and inlay again.
+  A stone can wake once per play. Its ground cells and past placement effects do not retrigger.
 
 ### 2.2a Ghost pips (*Geisteraugen*)
 
@@ -298,6 +325,9 @@ its twist fits that material. Each stone back shows a skull over crossed bones.
 | Gilded / Vergoldet | Yellowed bone with gold leaf (a grave robber's set) | 4 gold stones, the bone artist 1 soul cheaper; score lines +15%. Unlocks at hall 2. |
 | Marrow / Knochenmark | Bone stained blood red | Bergen, Double Bergen and Lock start at level 3, +1 knock; score lines +10%. Unlocks at hall 4. |
 | Ghost / Geister | Pale, spectral bone | Spinner starts at level 3, +1 knock; hand −1. Unlocks at hall 6. |
+| Charnel / Beinhaus | Old charnel-house bone, double-nine | 55 stones (0|0 to 9|9): big sums, a bag that is hard to steer. Unlocks with *King of the Boneyard* (win a run). |
+| Jet / Gagat | Polished black jet, silver pips | Only the 13 stones whose numbers differ by one at most; +4 souls; score lines +45%. Unlocks with *Skin and Bones* (win a plot with ≤ 20 stones). |
+| Ash / Asche | Ash-grey bone | A ghost pip on one half of every stone; hand −1, score lines +30%. Unlocks with *Huge Play*. |
 | Double-Nine (later) | to be designed | 55 stones, giving big sums for Fives. |
 
 ---
@@ -321,7 +351,29 @@ This matters for fairness: a boss is a puzzle to solve, not a surprise.
 | **The Collapse** | – | After every second play, the outermost ring of free cells becomes wall. |
 | **Final: The Boneyard King** | Takes a new rule twist every play, from the bosses beaten earlier. | Fog over half the grid. |
 
-Beating a boss gives a choice of 1 of 3 boss relics, which are stronger house rules.
+Beating a boss gives a choice of 1 of 3 **boss relics** (`content/relics/`): stronger charms, one
+per boss, the beaten boss's own always among the three. A run holds **one relic at a time** in its
+own slot next to the charms; a new one replaces it, so each boss asks: keep what the build has, or
+take what the boss left? A relic also leaves its boss's mark on every screen of the run: the
+stage shader (`post.frag`) draws a glow along the edges in the boss's colour, with the boss's
+weather drifting through it (the Frozen Heart's snow, the Cape's embers, the Sack's gold glints).
+
+A boss enters with a short scene (`BossIntro`): the board darkens, a band in its colour opens, its
+portrait and name slide in and land with a thud, its twist is read out. A click or key skips it;
+with reduced motion nothing slides.
+
+| Boss | Relic | Effect |
+|---|---|---|
+| Mason | Mason's Trowel | +3 Mult per stone of a play touching a wall or the grid edge |
+| Accountant | Accountant's Ledger | x0.05 Mult per soul held, up to x3 |
+| Matador | Matador's Cape | joints may sum to 7; x1.5 Mult when Matador scores |
+| Purist | Purist's Pearl | doubles score their pips again and give +4 Mult |
+| Frost | Frozen Heart | +2 Mult per dead open end |
+| Hoarder | Hoarder's Sack | +1 hand size, +1 soul per plot won |
+| Mirror | Mirror Shard | a pattern that scored last play scores twice |
+| Gambler | Loaded Die | x1.25 Mult per six among the placed halves |
+| Collapse | Keystone | +1 play on every plot |
+| King (endless only) | Bone Crown | x2 Mult |
 
 **Design guardrail:** every boss grid must still allow at least one legal opening with the
 starting bag. The `domino-sim` bot (see 6.1) checks this for every boss layout.
@@ -343,9 +395,9 @@ the enchantment and the flash sheet below). A bought spot stays empty ("Sold") u
 - 1× **goods**, by chance one of: a **stone** (sometimes already enchanted), a **tool** (her spare
   needles and chisels, single use) or a **grave good** for every following plot (candle, double
   pip, wisp, haunt)
-- 1× **enchantment** (an inlay: gold, rotten, iron, skeleton key, ember, wishbone). **You choose the
+- 1× **enchantment** (an inlay: gold, rotten, iron, skeleton key, ember, wishbone, wake). **You choose the
   stone**: the bag opens and you pick which stone she works it into. It replaces an older
-  enchantment. Prices: iron 3, gold and ember 4, rotten and wishbone 5, skeleton key 6 souls. This
+  enchantment. Prices: iron 3, gold and ember 4, rotten, wishbone and wake 5, skeleton key 6 souls. This
   is the studio's heart: bags are built on purpose, like Balatro's tarot cards that change chosen cards.
 - 1× **flash sheet** (a tattooist's design sheet: levels up one pattern, 3 souls)
 
@@ -374,20 +426,54 @@ Slay-the-Spire-style route decisions without a full map.
 
 ---
 
-## 5. Meta progression (Lean 1.0)
+## 5. Replayability and meta progression
 
-- Unlock bags, house rules and bosses through achievements. This maps 1:1 to Steam achievements.
-- **Stakes:** after winning, a harder difficulty with negative modifiers unlocks.
-- **Collection screen** showing everything discovered.
+What brings a player back is that the next run can go differently, and that there is always a
+next goal. Built in Dec 2026:
+
+- **Depths** (*Tiefen*, `content/Stake.java`, the stakes of other roguelikes): eight levels below
+  the surface. Each keeps the burdens above it and adds one: score lines +15 %; no starting souls
+  and 1 soul less per plot; two −2 Mult cells on every ordinary plot; one burial less; Ossa 1 soul
+  dearer; bosses x1.25; one charm slot less; one play less against bosses and +15 % more. Winning a
+  run with a bag opens the next depth **for that bag** (`Profile.depthOpen`), so 8 bags × 9 depths
+  is a long ladder. The depth is chosen on the bag screen.
+- **Unlocks through achievements** (`content/Unlocks.java`): the build charms (Hungry Grave,
+  Mourners, Funeral Procession, Seventh Seal, Reliquary, Crossroads, Pauper's Grave, Bare Bones,
+  Grave Choir, Ossuary), two tools, two bosses (Mirror, Collapse) and the three new bags wait for
+  an achievement. Most are earned by playing the build once (score a Chain → Funeral Procession),
+  so the first runs stay simple and later runs keep finding new things. `RunState` gets the
+  locked set and keeps it out of the shop, the keepsakes and the bosses. The end screen lists
+  what a run unlocked. 24 achievements in all, mirrored to Steam.
+- **Keepsakes** (*Andenken*): at the start of a run, one of three free gifts: a charm (never a
+  rare one), a tool, or a flash sheet worth two levels. The first step of a build is a choice.
+- **Boss relics**: see section 3.
+- **Ossa leans towards your build** (`content/Builds.java`): a charm that shares a build family
+  with one you own comes up twice as often. The families are the simulator's strategies.
+- **Grounds and twists**: ordinary plots pick their ground from 12 layouts (`Layouts.ORDINARY`:
+  the open field, a tomb in the middle, a slope, candles, a chapel, a treasury with wisps, a
+  gambler's row of dice, fences, an ossuary, a corner …), shown on the plot card's map. Twelve table
+  twists, five of them new and about play, not numbers: misty (10 hidden cells), old grave (a stone
+  from no bag lies in the middle), Matador's night (joints may sum to 7), silent (Bergen patterns
+  score nothing, +4 souls), echoing (two haunt cells).
+- **Events on the way** (`content/GraveEvent.java`): on the way to the second plot of a crypt,
+  one time in two, something waits: the grave robber, a damp vault, the gravedigger, bone dice, a
+  vigil, a wisp, an open coffin. Two choices each, or walk on; seeded like everything else, and a
+  run meets each at most once.
+- **Daily dig** (`run/Daily.java`): one run a day, the same for everyone. The date gives the seed,
+  the bag and the depth (surface to 3); everything is unlocked. The title shows today's best.
+- **Collection and history** (`CollectionStage`): charms, relics, bosses, tools, bags, events and
+  achievements, each found one shown, the others a question mark (with the achievement that
+  unlocks it); and the last 30 runs with their seeds to copy.
 - **Seeded runs (done):** a run's 64-bit seed is shown as a 13-character code, `XXXX-XXXX-XXXXX`
   (Crockford base 32, no I, L, O or U; `SeedCode`), in the pause menu and on the end screen with a
   Copy button. On the bag screen the player types or pastes (Ctrl+V) a code, or any word, which is
   hashed into a seed; empty means random. The same seed gives the same run: randomness comes in
   independent streams derived from the seed, a purpose and a place (`RunState.stream("shop", crypt,
-  plot)`; streams for setup, bosses, offers, shop, and per plot the draw pile and the luck of
-  scoring), so offers, shops, bosses and draws do not depend on what happened before or how often a
-  screen asked. Only screen effects (shake, confetti, Ossa's greeting) are not seeded. A daily run
-  can come later.
+  plot)`; streams for setup, bosses, offers, shop, keepsakes, relics, events, and per plot the draw
+  pile and the luck of scoring), so offers, shops, bosses and draws do not depend on what happened
+  before or how often a screen asked. Only screen effects (shake, confetti, Ossa's greeting) are
+  not seeded. The same seed with different unlocks can differ in the shop: a shared seed is exact
+  between players with the same unlocks, and always in the daily dig.
 - **Endless mode** after Hall 8.
 
 ---

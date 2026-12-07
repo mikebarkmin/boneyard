@@ -6,34 +6,26 @@ import boneyard.core.run.TableKind;
 import boneyard.core.run.TableState;
 import boneyard.core.scoring.ScoreContext;
 
-/**
- * Gains x0.5 Mult every time a boss is beaten (it starts at x1, which does nothing). A charm that
- * grows over the run: bought early, it becomes the backbone of a build.
- */
+/** xMult for every boss beaten this run: weak in the first crypt, the backbone of a build later. (tier I to IV: see {@link HouseRule}) */
 public final class Ossuary extends HouseRule {
-
-  private double factor = 1;
 
   public Ossuary() {
     super("ossuary", Rarity.RARE);
   }
 
-  @Override
-  public void onTableEnd(TableState table) {
-    if (table.isWon() && table.offer().kind() == TableKind.BOSS) {
-      this.factor += 0.5;
-    }
+  private double step() {
+    return this.tiered(0.5, 0.75, 1.1, 1.6);
   }
 
   @Override
   public void onScore(ScoreContext ctx) {
-    if (this.factor > 1) {
-      ctx.timesMult(this.source(), this.factor, null);
+    int bosses = ctx.table().run().stats().bossesBeaten();
+    if (bosses > 0) {
+      ctx.timesMult(this.source(), 1 + this.step() * bosses, null);
     }
   }
-
   @Override
   public Object[] state() {
-    return new Object[] {Math.round(this.factor * 100) / 100.0};
+    return new Object[] {this.step()};
   }
 }

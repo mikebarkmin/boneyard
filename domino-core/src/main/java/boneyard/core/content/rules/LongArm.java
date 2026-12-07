@@ -3,7 +3,7 @@ package boneyard.core.content.rules;
 import boneyard.core.content.HouseRule;
 import boneyard.core.content.Rarity;
 
-/** One more stone per play, one knock less. */
+/** More stones per play; on tiers I and III one knock less. (tier I to IV: see {@link HouseRule}) */
 public final class LongArm extends HouseRule {
 
   public LongArm() {
@@ -12,11 +12,15 @@ public final class LongArm extends HouseRule {
 
   @Override
   public int stonesPerPlayDelta() {
-    return 1;
+    return this.tiered(1, 1, 2, 2);
   }
 
   @Override
   public int knocksDelta() {
-    return -1;
+    return this.tiered(-1, 0, -1, 0);
+  }
+  @Override
+  public Object[] state() {
+    return new Object[] {3 + this.stonesPerPlayDelta()};
   }
 }

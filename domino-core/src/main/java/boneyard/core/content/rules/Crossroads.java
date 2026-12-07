@@ -5,29 +5,15 @@ import boneyard.core.content.Rarity;
 import boneyard.core.scoring.Pattern;
 import boneyard.core.scoring.ScoreContext;
 
-/** Gains x0.2 Mult for every open end beyond three whenever Spinner scores: the Spinner build's engine. */
-public final class Crossroads extends HouseRule {
-
-  private double factor = 1;
+/** The Spinner build's engine: grows by every open end beyond three when Spinner scores. (tier I to IV: see {@link GrowingCharm}) */
+public final class Crossroads extends GrowingCharm {
 
   public Crossroads() {
-    super("crossroads", Rarity.UNCOMMON);
+    super("crossroads", Rarity.UNCOMMON, 0.25);
   }
 
   @Override
-  public void onScore(ScoreContext ctx) {
-    int beyond = Math.max(0, ctx.grid().ends().size() - 3);
-    double next = this.factor + (ctx.triggered().contains(Pattern.SPINNER) ? 0.2 * beyond : 0);
-    if (next > 1) {
-      ctx.timesMult(this.source(), next, null);
-    }
-    if (!ctx.isPreview()) {
-      this.factor = next;
-    }
-  }
-
-  @Override
-  public Object[] state() {
-    return new Object[] {Math.round(this.factor * 100) / 100.0};
+  protected int units(ScoreContext ctx) {
+    return ctx.triggered().contains(Pattern.SPINNER) ? Math.max(0, ctx.grid().ends().size() - 3) : 0;
   }
 }

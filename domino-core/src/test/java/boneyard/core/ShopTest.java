@@ -16,20 +16,46 @@ import org.junit.jupiter.api.Test;
 
 class ShopTest {
 
+  /** @return the first enchantment on the counter, rerolling (for free) until there is one */
   private static EnchantItem firstEnchantment(Shop shop) {
-    return shop.items().stream().filter(i -> i instanceof EnchantItem).map(i -> (EnchantItem) i)
-        .findFirst().orElseThrow();
+    for (int i = 0; i < 50; i++) {
+      java.util.Optional<EnchantItem> e = shop.items().stream().filter(x -> x instanceof EnchantItem)
+          .map(x -> (EnchantItem) x).findFirst();
+      if (e.isPresent()) {
+        return e.get();
+      }
+      shop.run().addSouls(shop.rerollPrice());
+      shop.reroll();
+    }
+    throw new AssertionError("no enchantment in 50 rerolls");
   }
 
   @Test
-  void theCounterHasFiveSpots() {
-    for (long seed = 1; seed < 20; seed++) {
+  void theCounterHasSixOpenSpots() {
+    java.util.Set<Class<?>> kinds = new java.util.HashSet<>();
+    for (long seed = 1; seed < 40; seed++) {
       Shop shop = RunState.start(BagType.BONE, seed).openShop();
       assertEquals(Shop.SPOTS, shop.items().size());
-      assertEquals(2, shop.items().stream().filter(i -> i instanceof boneyard.core.run.ShopItem.RuleItem).count());
-      assertEquals(1, shop.items().stream().filter(i -> i instanceof EnchantItem).count());
-      assertEquals(1, shop.items().stream().filter(i -> i instanceof boneyard.core.run.ShopItem.BookletItem).count());
+      shop.items().forEach(i -> kinds.add(i.getClass()));
     }
+    // any spot can hold any kind of offer; no flash sheets: patterns are levelled at Ossa's
+    assertEquals(5, kinds.size());
+    assertFalse(kinds.contains(boneyard.core.run.ShopItem.BookletItem.class));
+  }
+
+  @Test
+  void anyPatternCanBeLevelledDearerEachTime() {
+    RunState run = RunState.start(BagType.BONE, 3);
+    run.addSouls(100);
+    Shop shop = run.openShop();
+    boneyard.core.scoring.Pattern chain = boneyard.core.scoring.Pattern.CHAIN;
+    int level = run.levels().get(chain);
+    int price = shop.levelPrice(chain);
+    int souls = run.souls();
+    assertTrue(shop.levelUp(chain));
+    assertEquals(level + 1, run.levels().get(chain));
+    assertEquals(souls - price, run.souls());
+    assertTrue(shop.levelPrice(chain) >= price);
   }
 
   @Test
@@ -37,8 +63,7 @@ class ShopTest {
     RunState run = RunState.start(BagType.BONE, 3);
     run.addSouls(100);
     Shop shop = run.openShop();
-    ShopItem sheet = shop.items().stream().filter(i -> i instanceof boneyard.core.run.ShopItem.BookletItem)
-        .findFirst().orElseThrow();
+    ShopItem sheet = shop.items().stream().filter(i -> !(i instanceof EnchantItem)).findFirst().orElseThrow();
     int spot = shop.spots().indexOf(sheet);
     assertTrue(shop.buy(sheet));
     assertEquals(Shop.SPOTS, shop.spots().size());
@@ -62,12 +87,16 @@ class ShopTest {
   }
 
   @Test
-  void withTheReliquaryTheGoodsAreASecondEnchantment() {
-    RunState run = RunState.start(BagType.BONE, 3);
-    run.addRule(boneyard.core.content.HouseRules.create("reliquary"));
-    Shop shop = run.openShop();
-    assertEquals(Shop.SPOTS, shop.items().size());
-    assertEquals(2, shop.items().stream().filter(i -> i instanceof EnchantItem).count());
+  void withTheReliquaryEnchantmentsComeMoreOften() {
+    long with = 0;
+    long without = 0;
+    for (long seed = 1; seed < 60; seed++) {
+      RunState run = RunState.start(BagType.BONE, seed);
+      without += run.openShop().items().stream().filter(i -> i instanceof EnchantItem).count();
+      run.addRule(boneyard.core.content.HouseRules.create("reliquary"));
+      with += run.openShop().items().stream().filter(i -> i instanceof EnchantItem).count();
+    }
+    assertTrue(with > without * 1.4, with + " vs " + without);
   }
 
   @Test

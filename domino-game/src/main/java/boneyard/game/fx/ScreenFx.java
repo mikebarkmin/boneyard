@@ -30,9 +30,29 @@ public final class ScreenFx {
       this.post.set("aberration", 0.0);
       this.post.set("flash", 0.0);
       this.post.set("shockCenter", 0.5, 0.5);
+      this.post.set("relicAura", 0.0);
+      this.post.set("relicTint", new Color(255, 255, 255));
+      this.post.set("relicMotif", 0);
     } else {
       this.post = null;
     }
+  }
+
+  /**
+   * The aura of a boss relic: a glow along the screen's edges in the boss's colour, with its
+   * weather drifting through it. Null clears it. Calmer with reduced motion or flashing.
+   */
+  public void relicAura(boneyard.game.view.BoardStyle boss) {
+    if (this.post == null) {
+      return;
+    }
+    if (boss == null) {
+      this.post.set("relicAura", 0.0);
+      return;
+    }
+    this.post.set("relicTint", boss.tint());
+    this.post.set("relicMotif", boss.weather());
+    this.post.set("relicAura", Session.settings.reduceFlashing || Session.settings.reduceMotion ? 0.5 : 1.0);
   }
 
   /** A ring that runs out from a point of the stage (stage coordinates). */

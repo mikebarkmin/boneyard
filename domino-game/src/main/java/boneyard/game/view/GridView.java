@@ -5,6 +5,7 @@ import boneyard.core.model.OpenEnd;
 import boneyard.core.model.PlacedStone;
 import boneyard.core.model.Placement;
 import boneyard.core.model.Pos;
+import boneyard.core.run.TableState;
 import boneyard.game.Assets;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -23,6 +24,7 @@ import org.openpatch.scratch.Stage;
 public final class GridView {
 
   private final Stage stage;
+  private final TableState table;
   private final Grid grid;
   private final String theme;
   private final BoardStyle style;
@@ -41,8 +43,10 @@ public final class GridView {
    * @param cell the cell size in stage pixels: the cell pictures (20) times a whole number, so
    *     every art pixel stays a square block (40: everything on the board at double size)
    */
-  public GridView(Stage stage, Grid grid, String theme, BoardStyle style, double cx, double cy, double cell) {
+  public GridView(Stage stage, TableState table, String theme, BoardStyle style, double cx, double cy, double cell) {
     this.stage = stage;
+    this.table = table;
+    Grid grid = table.grid();
     this.grid = grid;
     this.theme = theme;
     this.style = style;
@@ -158,15 +162,22 @@ public final class GridView {
       return false;
     });
     for (PlacedStone s : placed) {
-      if (!this.stones.containsKey(s)) {
-        StoneSprite sprite = new StoneSprite(s.stone(), this.theme);
+      StoneSprite sprite = this.stones.get(s);
+      if (sprite == null) {
+        sprite = new StoneSprite(s.stone(), this.theme);
         this.stage.add(sprite);
         this.adopt(s, sprite);
         sprite.jumpTo((this.cellX(s.first().x()) + this.cellX(s.second().x())) / 2,
             (this.cellY(s.first().y()) + this.cellY(s.second().y())) / 2);
       }
+      sprite.setSpent(s.play() < this.table.playNumber());
     }
     this.syncEnds();
+  }
+
+  /** Highlights the stones the staged play or hovered placement would wake. */
+  public void showWakeTargets(Collection<Pos> staged, PlacedStone hovered) {
+    this.stones.forEach((stone, sprite) -> sprite.setWakePreview(stone == hovered || staged.contains(stone.first())));
   }
 
   /** Rings mark the open ends; dead ends (no free cell next to them) are dimmed. */

@@ -2,6 +2,7 @@ package boneyard.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import boneyard.core.content.BagType;
@@ -118,6 +119,46 @@ class RunTest {
     table.unstage();
     assertTrue(table.hand().contains(stone));
     assertTrue(table.grid().isEmpty());
+  }
+
+  @Test
+  void buryingHandStonesKeepsTheStagedPlay() {
+    RunState run = RunState.start(BagType.BONE, 42);
+    TableState table = run.startTable(run.offers().get(0));
+    PlacedStone staged = table.stage(table.legalMoves(table.hand().get(0)).get(0));
+    Stone buried = table.hand().get(0);
+    int handSize = table.hand().size();
+    int plays = table.playsLeft();
+    int knocks = table.knocksLeft();
+    int drawPileSize = table.drawPile().size();
+
+    assertTrue(table.canKnock());
+    table.knock(List.of(buried));
+
+    assertEquals(List.of(staged), table.pending());
+    assertEquals(List.of(staged), table.grid().placed());
+    assertFalse(table.hand().contains(buried));
+    assertEquals(handSize, table.hand().size());
+    assertEquals(drawPileSize - 1, table.drawPile().size());
+    assertEquals(knocks - 1, table.knocksLeft());
+    assertEquals(plays, table.playsLeft());
+    assertEquals(0, table.score());
+    assertTrue(table.play().total() > 0);
+  }
+
+  @Test
+  void tryingToBuryAStagedStoneLeavesTheHandAndBurialCountIntact() {
+    RunState run = RunState.start(BagType.BONE, 42);
+    TableState table = run.startTable(run.offers().get(0));
+    PlacedStone staged = table.stage(table.legalMoves(table.hand().get(0)).get(0));
+    List<Stone> hand = List.copyOf(table.hand());
+    int knocks = table.knocksLeft();
+
+    assertThrows(IllegalArgumentException.class, () -> table.knock(List.of(hand.get(0), staged.stone())));
+
+    assertEquals(List.of(staged), table.pending());
+    assertEquals(hand, table.hand());
+    assertEquals(knocks, table.knocksLeft());
   }
 
   @Test

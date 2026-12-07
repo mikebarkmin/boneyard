@@ -133,6 +133,9 @@ THEMES = {
     "gilded": (BONE3, BONE2, BONE1, BRASS2, BRASS0, BRASS1, BONE3, BRASS3),  # yellowed bone, gold leaf
     "marrow": (BONE4, BONE3, RED2, RED1, RED1, RED3, BONE2, None),            # bone stained with marrow
     "ghost": (WHITE, BLUE3, BLUE2, BLUE2, BLUE0, None, GREY5, None),         # pale, spectral bone
+    "charnel": (BONE2, BONE1, BONE0, INK2, INK0, None, BONE0, None),        # old charnel-house bone, double-nine
+    "jet": (PURP0, INK1, INK0, GREY4, GREY5, WHITE, INK2, GREY4),          # polished jet, silver pips
+    "ash": (GREY5, GREY4, GREY3, INK2, INK0, None, GREY3, None),           # ash-grey bone
 }
 OUTLINE = INK0
 # a few pixels of grain on every stone: never on a pip, the same on every stone of a theme
@@ -842,7 +845,7 @@ def build_ui() -> None:
     img = canvas(32, 32)                 # placeholder for an icon that has no picture yet
     rect(img, 4, 4, 27, 27, INK2)
     rect(img, 5, 5, 26, 26, GREY3)
-    plot(img, 12, 9, [".www.", "w...w", "....w", "...w.", "..w..", "..w..", ".....", "..w.."], {"w": BONE4})
+    plot(img, 13, 12, [".www.", "w...w", "....w", "...w.", "..w..", "..w..", ".....", "..w.."], {"w": BONE4})
     outline(img)
     save(img, out("ui", "unknown.png"))
     img = canvas(36, 36)                 # selection frame around a slot
@@ -911,7 +914,7 @@ def build_logo() -> None:
 # Source: art/pixel/src (pixel art drawn on a grid and enlarged), snapped back to its grid. An icon
 # without a source shows as the "unknown" icon in the game.
 
-ICONS = {"rules": 32, "tools": 32, "bosses": 64}
+ICONS = {"rules": 32, "tools": 32, "bosses": 64, "events": 64, "badges": 32}
 
 
 def snap(img: Image.Image, n: int) -> Image.Image:
@@ -937,6 +940,22 @@ def snap(img: Image.Image, n: int) -> Image.Image:
     return result
 
 
+def defringe(img: Image.Image) -> Image.Image:
+    """Clears purple pixels at the edge of a picture: what is left of the magenta background."""
+    w, h = img.size
+    for _ in range(3):
+        px = img.load()
+        fringe = [(x, y) for y in range(h) for x in range(w)
+                  if px[x, y][3] and px[x, y][:3] in (PURP0, PURP1)
+                  and any(not (0 <= x + dx < w and 0 <= y + dy < h) or px[x + dx, y + dy][3] == 0
+                          for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        if not fringe:
+            break
+        for x, y in fringe:
+            img.putpixel((x, y), CLEAR)
+    return img
+
+
 def build_icons() -> None:
     for group, n in ICONS.items():
         folder = os.path.join(SRC, group)
@@ -944,7 +963,9 @@ def build_icons() -> None:
         written = 0
         for name in names:
             img = snap(Image.open(os.path.join(folder, name + ".png")), n)
-            if group != "bosses":
+            if group in ("events", "badges"):
+                img = defringe(img)
+            if group not in ("bosses", "events"):
                 img = outline(img)
             written += save(img, out(group, name + ".png"))
         print(f"{group}: {written} written of {len(names)}")

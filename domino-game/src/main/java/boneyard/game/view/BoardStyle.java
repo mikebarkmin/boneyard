@@ -36,6 +36,15 @@ public record BoardStyle(String id, int weather, Color tint, double tintAmount) 
   /** The bone artist's studio, where the shop is: it only has its own scene. */
   public static final BoardStyle STUDIO = new BoardStyle("studio", WEATHER_DUST, new Color(255, 220, 160), 0.3);
 
+  /** @return the look of a boss relic: the place of the boss it came from, or null without one */
+  public static BoardStyle ofRelic(boneyard.core.content.HouseRule relic) {
+    if (relic == null) {
+      return null;
+    }
+    String boss = boneyard.core.content.relics.Relics.bossOf(relic.id());
+    return boss == null ? null : of(boneyard.core.content.Bosses.create(boss));
+  }
+
   /** @return the place of a table: the boss's own, or the graveyard */
   public static BoardStyle of(Boss boss) {
     if (boss == null) {

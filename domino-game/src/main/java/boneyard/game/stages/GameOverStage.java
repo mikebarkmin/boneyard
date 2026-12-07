@@ -27,11 +27,17 @@ public class GameOverStage extends BaseStage {
     this.won = won;
     Session.run = null;
     boolean endlessOver = !won && run.isEndless();
-    this.add(new Panel(0, 0, 456, 320));
+    // the run goes into the history; a win opens the next depth for its bag
+    java.time.LocalDate daily = Session.daily;
+    Session.profile.recordRun(run, daily);
+    if (daily != null) {
+      Session.achievements.dailyFinished();
+    }
+    this.add(new Panel(0, 0, 600, 320));
     String key = won ? "over.won" : endlessOver ? "over.endless" : "over.lost";
     this.add(new Label(I18n.t(key), 0, 132, Style.TEXT_BIG, won || endlessOver ? Style.BRASS_LIGHT : Style.BAD));
     this.add(new Label(I18n.t(key + ".text", run.hall()), 0, 108, Style.TEXT, Style.BONE,
-        TextAlign.CENTER, 408));
+        TextAlign.CENTER, 560));
     RunStats stats = run.stats();
     String[][] rows = {
         {I18n.t("over.hall"), run.isEndless() ? Integer.toString(run.hall()) : run.hall() + " / " + RunState.HALLS},
@@ -41,16 +47,19 @@ public class GameOverStage extends BaseStage {
         {I18n.t("over.total"), Style.number(stats.totalScore())},
         {I18n.t("over.stones"), Integer.toString(stats.stonesPlaced())},
         {I18n.t("over.bag"), I18n.t("bag." + run.bagType().id() + ".name")},
+        {I18n.t("over.depth"), daily != null ? I18n.t("daily.title") + " · " + run.stake().depth()
+            : Integer.toString(run.stake().depth())},
         {I18n.t("over.seed"), boneyard.core.run.SeedCode.format(run.seed())}};
-    double y = 70;
+    double y = 80;
     // the seed can be copied and shared: the same code gives the same run
-    this.add(new UiButton(I18n.t("seed.copy.short"), 174, 70 - 20 * (rows.length - 1), 76, 22,
+    this.add(new UiButton(I18n.t("seed.copy.short"), -8, 80 - 19 * (rows.length - 1), 60, 18,
         "button_blue", () -> boneyard.game.Clipboard.copy(boneyard.core.run.SeedCode.format(run.seed()))));
     for (String[] row : rows) {
-      this.add(new Label(row[0], -158, y, Style.TEXT, Style.MUTED, TextAlign.LEFT, 0));
-      this.add(new Label(row[1], 130, y, Style.TEXT, Style.BONE, TextAlign.RIGHT, 0));
-      y -= 20;
+      this.add(new Label(row[0], -276, y, Style.TEXT, Style.MUTED, TextAlign.LEFT, 0));
+      this.add(new Label(row[1], -44, y, Style.TEXT, Style.BONE, TextAlign.RIGHT, 0));
+      y -= 19;
     }
+    this.drawEarned(run, won);
     if (won && !run.isEndless()) {
       // keep digging: the run goes on, past the King, ever deeper
       this.add(new UiButton(I18n.t("over.endless.go"), -136, -130, 124, 24, "button_green", () -> {
@@ -64,6 +73,33 @@ public class GameOverStage extends BaseStage {
       this.add(new UiButton(I18n.t("over.again"), -68, -130, 124, 24, "button_green",
           () -> this.go(BagSelectStage::new)));
       this.add(new UiButton(I18n.t("over.title"), 68, -130, 124, 24, "button_blue", () -> this.go(TitleStage::new)));
+    }
+  }
+
+  /** The right half: what this run earned, achievements and what they unlocked, and the next depth. */
+  private void drawEarned(RunState run, boolean won) {
+    double x = 150;
+    this.add(new Label(I18n.t("over.earned"), x, 80, Style.TEXT, Style.BRASS_LIGHT));
+    java.util.List<String> fresh = Session.achievements.takeFresh();
+    java.util.List<String> lines = new java.util.ArrayList<>();
+    if (won && Session.daily == null && !run.stake().isDeepest()
+        && Session.profile.deepestOpen(run.bagType()).depth() > run.stake().depth()) {
+      lines.add(I18n.t("over.depth.open", run.stake().depth() + 1, I18n.t("bag." + run.bagType().id() + ".name")));
+    }
+    for (String ach : fresh) {
+      lines.add("+ " + I18n.t("ach." + ach + ".name"));
+      for (String content : boneyard.core.content.Unlocks.unlockedBy(ach)) {
+        lines.add("   " + I18n.t("over.unlocked", boneyard.game.Names.content(content)));
+      }
+    }
+    if (lines.isEmpty()) {
+      lines.add(I18n.t("over.earned.none"));
+    }
+    double y = 58;
+    for (String line : lines.subList(0, Math.min(lines.size(), 9))) {
+      this.add(new Label(line, x - 128, y, Style.TEXT, line.startsWith("+") ? Style.BONE : Style.SOULS,
+          TextAlign.LEFT, 0).fitWidth(264));
+      y -= 19;
     }
   }
 

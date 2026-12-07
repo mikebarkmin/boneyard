@@ -16,6 +16,8 @@ import boneyard.core.run.TableReward;
 import boneyard.core.run.TableState;
 import boneyard.core.scoring.Pattern;
 import boneyard.core.scoring.ScoreResult;
+import boneyard.core.scoring.ScoreStep;
+import boneyard.core.scoring.ScoringEngine;
 import boneyard.game.Assets;
 import boneyard.game.I18n;
 import boneyard.game.Names;
@@ -108,6 +110,8 @@ public class TableStage extends BaseStage {
   /** The status line shows a play hint or the patterns made by the staged stones. */
   private String hint = "";
   private String stagedPatterns = "";
+  private String wakeHint = "";
+  private Set<Pos> stagedWakeTargets = Set.of();
   private final UiButton playButton;
   private final UiButton knockButton;
   private final UiButton undoButton;
@@ -115,6 +119,7 @@ public class TableStage extends BaseStage {
   // right column
   private final List<IconSlot> ruleSlots = new ArrayList<>();
   private final List<IconSlot> toolSlots = new ArrayList<>();
+  private final IconSlot relicSlot;
   private final Label pileLabel;
 
   private List<Placement> options = List.of();
@@ -145,8 +150,12 @@ public class TableStage extends BaseStage {
     // ---- left column: where we are and the numbers ------------------------------------------
     double lx = LEFT_X;
     this.add(new Panel(lx, COLUMN_Y, COLUMN_W, COLUMN_H));
-    this.add(new Label(run.isEndless() ? I18n.t("table.hall.endless", run.hall())
-        : I18n.t("table.hall", run.hall(), RunState.HALLS), lx, 132, Style.TEXT, Style.BRASS_LIGHT));
+    String hall = run.isEndless() ? I18n.t("table.hall.endless", run.hall())
+        : I18n.t("table.hall", run.hall(), RunState.HALLS);
+    if (run.stake().depth() > 0) {
+      hall = I18n.t("table.depth", hall, run.stake().depth());
+    }
+    this.add(new Label(hall, lx, 132, Style.TEXT, Style.BRASS_LIGHT).fitWidth(COLUMN_W - 12));
     this.add(new Label(this.tableName, lx, 112, Style.TEXT, boss != null ? Style.BAD : Style.BONE,
         TextAlign.CENTER, COLUMN_W - 20));
     if (boss != null) {
@@ -194,7 +203,7 @@ public class TableStage extends BaseStage {
     this.add(this.soulsLabel);
 
     // ---- middle: grid, hand, buttons --------------------------------------------------------
-    this.grid = new GridView(this, table.grid(), theme, style, GRID_X, GRID_Y, CELL);
+    this.grid = new GridView(this, table, theme, style, GRID_X, GRID_Y, CELL);
     this.status = new Label("", GRID_X, 166, Style.TEXT, Style.BONE).withShadow();
     this.add(this.status);
     this.hand = new HandView(this, theme, HAND_X, HAND_Y, RIGHT_X, PILE_Y);
@@ -210,12 +219,15 @@ public class TableStage extends BaseStage {
     double rx = RIGHT_X;
     this.add(new Panel(rx, COLUMN_Y, COLUMN_W, COLUMN_H));
     this.add(new Label(I18n.t("table.rules"), rx, 132, Style.TEXT, Style.BRASS_LIGHT));
-    for (int i = 0; i < RunState.RULE_SLOTS; i++) {
-      double sx = i < 3 ? rx - 36 + i * 36 : rx - 18 + (i - 3) * 36;
+    for (int i = 0; i < run.ruleSlots(); i++) {
+      double sx = rx - 36 + (i % 3) * 36;
       IconSlot slot = new IconSlot(this.tooltip, sx, i < 3 ? 105 : 70);
       this.ruleSlots.add(slot);
       this.add(slot);
     }
+    // the boss relic has its own slot, after the charms
+    this.relicSlot = new IconSlot(this.tooltip, rx + 36, 70);
+    this.add(this.relicSlot);
     this.add(new Label(I18n.t("table.tools"), rx, 43, Style.TEXT, Style.BRASS_LIGHT));
     for (int i = 0; i < RunState.TOOL_SLOTS; i++) {
       final int index = i;
@@ -253,12 +265,21 @@ public class TableStage extends BaseStage {
     this.refreshNumbers();
     this.updatePreview();
     this.setStatus(I18n.t(table.grid().isEmpty() ? "hint.first" : "hint.select"));
+    // the relic carried from a beaten boss lingers at the edges of the screen
+    this.fx.relicAura(BoardStyle.ofRelic(run.relic()));
+    if (boss != null && table.playNumber() == 1 && table.pending().isEmpty()) {
+      this.intro = new BossIntro(this, this.fx, boss, style.tint(), run.hall());
+    }
   }
 
   // ---- accessors for the animator --------------------------------------------------------
 
   TableState table() {
     return this.table;
+  }
+
+  IconSlot relicSlot() {
+    return this.relicSlot;
   }
 
   IconSlot ruleSlot(int index) {
@@ -316,7 +337,18 @@ public class TableStage extends BaseStage {
   // ---- input -----------------------------------------------------------------------------
 
   private boolean busy() {
-    return this.animator.isRunning() || this.isOverlayOpen() || this.finished;
+    return this.animator.isRunning() || this.isOverlayOpen() || this.finished
+        || this.intro != null && this.intro.isRunning();
+  }
+
+  /** The boss's entrance, on a boss table before its first play; null otherwise. */
+  private BossIntro intro;
+
+  /** For the tour: the boss's entrance stays on screen. */
+  void tourHoldIntro() {
+    if (this.intro != null) {
+      this.intro.holdForTour();
+    }
   }
 
   private void handClicked(Stone stone, boolean right) {
@@ -324,7 +356,7 @@ public class TableStage extends BaseStage {
       return;
     }
     if (right) {
-      if (this.table.canKnock()) {
+      if (this.hand.marked().contains(stone) || this.table.canKnock()) {
         this.hand.toggleMark(stone, TableState.MAX_KNOCK);
         Sfx.play(this, Sfx.PICK, 50);
       }
@@ -455,9 +487,18 @@ public class TableStage extends BaseStage {
   }
 
   private void deselect() {
+    if (this.dragStone != null) {
+      StoneSprite held = this.hand.spriteOf(this.dragStone);
+      if (held != null) {
+        held.setTransparency(0);
+      }
+    }
+    this.dragStone = null;
+    this.dragging = false;
     this.hand.select(null);
     this.options = List.of();
     this.hoverPlacement = null;
+    this.showWakePreview(null);
     this.grid.setHot(Set.of());
     this.grid.hideGhost();
     this.renderStatus();
@@ -466,7 +507,12 @@ public class TableStage extends BaseStage {
   @Override
   public void whenMouseClicked(MouseCode button) {
     super.whenMouseClicked(button);
-    if (this.busy()) {
+    if (this.intro != null && this.intro.isRunning()) {
+      this.intro.skip();
+      return;
+    }
+    // Hand stones draw above the grid. Let their sprite handle clicks where the two overlap.
+    if (this.busy() || this.hand.hovered() != null) {
       return;
     }
     Pos pos = this.grid.posAt(this.getMouseX(), this.getMouseY());
@@ -540,6 +586,10 @@ public class TableStage extends BaseStage {
 
   @Override
   public void whenKeyPressed(KeyCode key) {
+    if (this.intro != null && this.intro.isRunning()) {
+      this.intro.skip();
+      return;
+    }
     if (key == KeyCode.ESCAPE) {
       if (this.isOverlayOpen()) {
         this.closeOverlay();
@@ -653,6 +703,8 @@ public class TableStage extends BaseStage {
     this.deselect();
     this.hand.clearMarks();
     ScoreResult result = this.table.play();
+    this.stagedWakeTargets = Set.of();
+    this.grid.showWakeTargets(this.stagedWakeTargets, null);
     this.stagedPatterns = "";
     this.renderStatus();
     this.setStatus("");
@@ -684,14 +736,9 @@ public class TableStage extends BaseStage {
     if (this.busy()) {
       return;
     }
-    if (!this.table.canKnock()) {
+    if (!this.table.canKnock() || this.hand.marked().isEmpty()) {
       Sfx.play(this, Sfx.DENY, 50);
-      this.setStatus(I18n.t(this.table.knocksLeft() == 0 ? "hint.noknocks" : "hint.knockstaged"));
-      return;
-    }
-    if (this.hand.marked().isEmpty()) {
-      Sfx.play(this, Sfx.DENY, 50);
-      this.setStatus(I18n.t("hint.mark"));
+      this.setStatus(I18n.t(this.table.knocksLeft() == 0 ? "hint.noknocks" : "hint.mark"));
       return;
     }
     this.deselect();
@@ -702,6 +749,7 @@ public class TableStage extends BaseStage {
     Sfx.play(this, Sfx.KNOCK, 90);
     this.fx.shake(5);
     this.refreshNumbers();
+    this.updatePreview();
     this.setStatus(I18n.t("hint.knocked", knocked.size()));
   }
 
@@ -772,10 +820,13 @@ public class TableStage extends BaseStage {
     o.button(I18n.t("button.continue"), 0, -84, 132, () -> {
       if (lastBoss) {
         this.run.advance();
-        Session.achievements.runWon();
+        Session.achievements.runWon(this.run);
         Session.profile.runsWon++;
         Session.profile.save();
         this.go(() -> new GameOverStage(this.run, true));
+      } else if (!this.run.relicChoices().isEmpty()) {
+        // the boss left something behind
+        this.go(() -> new RelicStage(this.run));
       } else {
         this.go(() -> new ShopStage(this.run));
       }
@@ -913,8 +964,9 @@ public class TableStage extends BaseStage {
    */
   private void renderStatus() {
     boolean showPatterns = !this.stagedPatterns.isEmpty() && this.hand.selected() == null;
-    this.status.setTextColor(showPatterns ? Style.BRASS_LIGHT : Style.BONE);
-    this.status.showText(showPatterns ? this.stagedPatterns : this.hint);
+    boolean showWake = !this.wakeHint.isEmpty();
+    this.status.setTextColor(showWake ? Style.SOULS : showPatterns ? Style.BRASS_LIGHT : Style.BONE);
+    this.status.showText(showWake ? this.wakeHint : showPatterns ? this.stagedPatterns : this.hint);
   }
 
   private void refreshNumbers() {
@@ -929,15 +981,22 @@ public class TableStage extends BaseStage {
   }
 
   private void refreshRules() {
+    HouseRule relic = this.run.relic();
+    this.relicSlot.setIcon(relic == null ? null : Assets.rule(relic.id()));
+    this.relicSlot.setInfo(relic == null ? I18n.t("relic.slot") : I18n.t("relic.kind") + ": " + Names.rule(relic),
+        relic == null ? I18n.t("relic.slot.tip") : Names.ruleDesc(relic));
+    this.relicSlot.setTransparency(relic == null ? 60 : 0);
     List<HouseRule> rules = this.run.rules();
     for (int i = 0; i < this.ruleSlots.size(); i++) {
       IconSlot slot = this.ruleSlots.get(i);
       if (i < rules.size()) {
         HouseRule r = rules.get(i);
         slot.setIcon(Assets.rule(r.id()));
+        slot.setTier(r.tier());
         slot.setInfo(Names.rule(r), Names.ruleDesc(r));
       } else {
         slot.setIcon(null);
+        slot.setTier(0);
         slot.setInfo(null, null);
       }
     }
@@ -957,13 +1016,22 @@ public class TableStage extends BaseStage {
 
   private void updatePreview() {
     if (this.table.pending().isEmpty()) {
+      this.stagedWakeTargets = Set.of();
+      this.showWakePreview(null);
       this.stagedPatterns = "";
       this.renderStatus();
       this.showCalc(0, 0);
       return;
     }
     ScoreResult result = this.table.preview();
-    this.stagedPatterns = result.triggered().stream().map(Names::pattern).collect(Collectors.joining(" · "));
+    List<ScoreStep> wakes = result.steps().stream().filter(step -> step.source().equals(ScoringEngine.WAKE)).toList();
+    this.stagedWakeTargets = wakes.stream().map(ScoreStep::at).collect(Collectors.toSet());
+    List<String> summary = new ArrayList<>(result.triggered().stream().map(Names::pattern).toList());
+    if (!wakes.isEmpty()) {
+      summary.add(I18n.t("hint.wake", Style.number(Math.round(wakes.stream().mapToDouble(ScoreStep::points).sum()))));
+    }
+    this.stagedPatterns = String.join(" · ", summary);
+    this.showWakePreview(this.hoverPlacement);
     this.renderStatus();
     this.showCalc(result.points(), result.mult());
   }
@@ -1027,6 +1095,9 @@ public class TableStage extends BaseStage {
       this.play();
     }
     this.hoverPatterns();
+    if (this.intro != null) {
+      this.intro.update();
+    }
     this.animator.update();
     this.relaxCalc();
     this.hand.layout();
@@ -1077,11 +1148,25 @@ public class TableStage extends BaseStage {
     }
   }
 
+  private void showWakePreview(Placement placement) {
+    ScoringEngine.WakePreview wake = placement == null ? null : ScoringEngine.previewWake(this.table, placement);
+    this.wakeHint = wake == null ? "" : I18n.t("hint.wake", Style.number(wake.points()));
+    this.grid.showWakeTargets(this.stagedWakeTargets, wake == null ? null : wake.target());
+    this.renderStatus();
+  }
+
+  private void clearGhost() {
+    if (this.hoverPlacement != null) {
+      this.hoverPlacement = null;
+      this.showWakePreview(null);
+    }
+    this.grid.hideGhost();
+  }
+
   /** Finds the placement under the pointer: the cell picks the first half, the pointer's side the second. */
   private void updateGhost(Pos pos) {
     if (this.hand.selected() == null || pos == null) {
-      this.hoverPlacement = null;
-      this.grid.hideGhost();
+      this.clearGhost();
       return;
     }
     List<Placement> here = new ArrayList<>();
@@ -1091,8 +1176,7 @@ public class TableStage extends BaseStage {
       }
     }
     if (here.isEmpty()) {
-      this.hoverPlacement = null;
-      this.grid.hideGhost();
+      this.clearGhost();
       return;
     }
     double dx = this.getMouseX() - this.grid.cellX(pos.x());
@@ -1120,6 +1204,7 @@ public class TableStage extends BaseStage {
     if (chosen != this.hoverPlacement) {
       this.hoverPlacement = chosen;
       this.grid.showGhost(chosen);
+      this.showWakePreview(chosen);
     }
     if (chosen.join().isBroken()) {
       this.setStatus(I18n.t("hint.broken"));

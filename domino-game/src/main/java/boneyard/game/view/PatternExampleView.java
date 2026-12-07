@@ -51,10 +51,7 @@ public final class PatternExampleView {
       Pos a = placed.first();
       Pos b = placed.second();
       stone.jumpTo((x(cx, grid, a) + x(cx, grid, b)) / 2, (y(cy, grid, a) + y(cy, grid, b)) / 2);
-      // this play bright, the stones laid before it dimmed
-      if (!example.play().contains(placed)) {
-        stone.setTransparency(45);
-      }
+      stone.setSpent(!example.play().contains(placed));
       this.sprites.add(overlay.add(stone));
     }
     for (OpenEnd end : grid.ends()) {

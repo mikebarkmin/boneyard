@@ -148,6 +148,59 @@ public final class Bot {
     return hand.subList(0, Math.min(TableState.MAX_KNOCK, hand.size()));
   }
 
+  // ---- the choices on the way -------------------------------------------------------------
+
+  /** The relics it likes best first: plain power before conditions it may not meet. */
+  private static final List<String> RELICS = List.of("crown", "keystone", "sack", "ledger", "shard", "pearl",
+      "frozen_heart", "trowel", "cape", "loaded_die");
+
+  /** At the start: a charm of its build, else a flash sheet of its build, else the charm. */
+  public void chooseKeepsake(RunState run) {
+    List<ShopItem> gifts = run.keepsakes();
+    ShopItem pick = gifts.isEmpty() ? null : gifts.get(0);
+    if (this.strategy != null) {
+      for (ShopItem g : gifts) {
+        if (g instanceof ShopItem.RuleItem r && this.strategy.charms().contains(r.rule().id())) {
+          pick = g;
+          break;
+        }
+        if (g instanceof ShopItem.BookletItem b && this.strategy.sheets().contains(b.pattern())
+            && !(pick instanceof ShopItem.RuleItem r2 && this.strategy.charms().contains(r2.rule().id()))) {
+          pick = g;
+        }
+      }
+    }
+    run.takeKeepsake(pick);
+  }
+
+  /** After a boss: the relic highest on its list, unless it holds a better one already. */
+  public void chooseRelic(RunState run) {
+    HouseRule best = null;
+    for (HouseRule r : run.relicChoices()) {
+      if (best == null || RELICS.indexOf(r.id()) < RELICS.indexOf(best.id())) {
+        best = r;
+      }
+    }
+    if (run.relic() != null && best != null && RELICS.indexOf(run.relic().id()) < RELICS.indexOf(best.id())) {
+      best = null;
+    }
+    run.takeRelic(best);
+  }
+
+  /** On the way: the safe choice of each event, or walks past. */
+  public void chooseEvent(RunState run) {
+    boneyard.core.content.GraveEvent e = run.event();
+    if (e == null) {
+      return;
+    }
+    int option = switch (e) {
+      case GRAVE_ROBBER, GRAVEDIGGER, VIGIL, DAMP_VAULT -> 0;
+      case BONE_DICE, COFFIN -> 1;
+      case WISP -> run.rules().size() < 3 ? 0 : 1;
+    };
+    run.resolveEvent(e.canChoose(option, run) ? option : -1);
+  }
+
   public void shop(Shop shop, RunState run) {
     if (this.strategy != null) {
       this.shopFor(this.strategy, shop, run);
@@ -165,7 +218,7 @@ public final class Bot {
           case ShopItem.ToolItem t -> false;
           case ShopItem.EnchantItem e -> false;
         };
-        if (wanted && item instanceof ShopItem.RuleItem r && !run.hasRuleSlot()) {
+        if (wanted && item instanceof ShopItem.RuleItem r && !run.canTakeRule(r.rule())) {
           // full: swap the cheapest charm for a pricier (rarer) one
           HouseRule weakest = run.rules().stream().min(Comparator.comparingInt(HouseRule::price)).orElseThrow();
           if (weakest.price() < r.rule().price() && run.souls() + Shop.sellPrice(weakest) >= item.price()) {
@@ -210,14 +263,14 @@ public final class Bot {
       for (ShopItem item : List.copyOf(shop.items())) {
         boolean wanted = switch (item) {
           case ShopItem.RuleItem r -> plan.charms().contains(r.rule().id())
-              || run.rules().size() <= RunState.RULE_SLOTS - 2;    // a filler while slots are free
+              || run.rules().size() <= run.ruleSlots() - 2;    // a filler while slots are free
           case ShopItem.BookletItem b -> plan.sheets().contains(b.pattern()) || run.souls() >= 12;
           case ShopItem.CellItem c -> run.souls() >= 10;
           case ShopItem.StoneItem s -> plan.enchants().contains(s.stone().inlay());
           case ShopItem.ToolItem t -> false;
           case ShopItem.EnchantItem e -> false;
         };
-        if (wanted && item instanceof ShopItem.RuleItem r && !run.hasRuleSlot()
+        if (wanted && item instanceof ShopItem.RuleItem r && !run.canTakeRule(r.rule())
             && plan.charms().contains(r.rule().id())) {
           // full: a charm of the build replaces the cheapest one that is not
           run.rules().stream().filter(h -> !plan.charms().contains(h.id()))
@@ -231,6 +284,16 @@ public final class Bot {
       }
     }
     this.enchantFor(plan, shop, run);
+    // with souls to spare, level the build's patterns at Ossa's, the lowest first: keep a few
+    // for the next visit
+    for (boolean levelled = true; levelled; ) {
+      levelled = false;
+      boneyard.core.scoring.Pattern low = plan.sheets().stream()
+          .min(java.util.Comparator.comparingInt(p -> run.levels().get(p))).orElse(null);
+      if (low != null && run.souls() >= shop.levelPrice(low) + 6 && shop.levelUp(low)) {
+        levelled = true;
+      }
+    }
   }
 
   private void enchantFor(Strategy plan, Shop shop, RunState run) {

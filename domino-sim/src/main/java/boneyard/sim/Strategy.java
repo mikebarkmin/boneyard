@@ -17,6 +17,10 @@ import java.util.Set;
  */
 public record Strategy(String name, List<String> charms, Set<Pattern> sheets, Set<Inlay> enchants) {
 
+  private static List<String> charms(String family) {
+    return boneyard.core.content.Builds.FAMILIES.get(family);
+  }
+
   /** @return the charm the build is built around: the first of its list */
   public String keyCharm() {
     return this.charms.get(0);
@@ -24,42 +28,42 @@ public record Strategy(String name, List<String> charms, Set<Pattern> sheets, Se
 
   /** Fives: steer the ends to multiples of 5 and level it hard. */
   public static final Strategy FIVES = new Strategy("fives",
-      List.of("muggins", "all_threes", "hungry_grave", "even_keel", "lucky_seven", "tally_marks"),
+      charms("fives"),
       Set.of(Pattern.FIVES), Set.of(Inlay.LUCKY, Inlay.EMBER, Inlay.GOLD));
 
   /** Bergen and Lock: pairs of equal ends, doubles. */
   public static final Strategy BERGEN = new Strategy("bergen",
-      List.of("mourners", "sniff", "double_trouble", "snake_eyes", "grave_choir", "heavy_hand"),
+      charms("bergen"),
       Set.of(Pattern.BERGEN, Pattern.DOUBLE_BERGEN, Pattern.LOCK), Set.of(Inlay.LUCKY, Inlay.GOLD, Inlay.IRON));
 
   /** Long lines: more stones per play, chains, spinners, corners and edges. */
   public static final Strategy CHAIN = new Strategy("chain",
-      List.of("funeral_procession", "long_arm", "domino_effect", "corner_stone", "edge_runner", "heavy_hand"),
+      charms("chain"),
       Set.of(Pattern.CHAIN, Pattern.SPINNER), Set.of(Inlay.EMBER, Inlay.LUCKY));
 
   /** x Mult: whatever multiplies, the growing charms first. */
   public static final Strategy XMULT = new Strategy("xmult",
-      List.of("grave_choir", "ossuary", "clockwork", "last_call", "lucky_seven", "double_trouble"),
+      charms("xmult"),
       Set.of(Pattern.FIVES, Pattern.BERGEN), Set.of(Inlay.ROTTEN, Inlay.LUCKY));
 
   /** Matador: joints that sum to 7. */
   public static final Strategy MATADOR = new Strategy("matador",
-      List.of("seventh_seal", "matador_code", "sniff", "high_roller", "odd_fellow", "domino_effect"),
+      charms("matador"),
       Set.of(Pattern.MATADOR, Pattern.CHAIN), Set.of(Inlay.LUCKY, Inlay.EMBER));
 
   /** The stones themselves: enchant as many as possible, pip charms. */
   public static final Strategy STONES = new Strategy("stones",
-      List.of("reliquary", "boneyard_rat", "high_roller", "odd_fellow", "tally_marks", "sniff"),
+      charms("stones"),
       Set.of(Pattern.FIVES), Set.of(Inlay.LUCKY, Inlay.EMBER, Inlay.GOLD, Inlay.IRON));
 
   /** Spinner: many open ends, doubles open more (the Ghost bag starts with Spinner at level 3). */
   public static final Strategy SPINNER = new Strategy("spinner",
-      List.of("crossroads", "paupers_grave", "sniff", "double_trouble", "corner_stone", "edge_runner"),
+      charms("spinner"),
       Set.of(Pattern.SPINNER, Pattern.FIVES), Set.of(Inlay.LUCKY, Inlay.EMBER));
 
   /** Plain stones: never enchants, grows with every plain stone placed. */
   public static final Strategy PLAIN = new Strategy("plain",
-      List.of("bare_bones", "domino_effect", "tally_marks", "high_roller", "odd_fellow", "long_arm"),
+      charms("plain"),
       Set.of(Pattern.FIVES, Pattern.CHAIN), Set.of());
 
   public static final List<Strategy> ALL = List.of(FIVES, BERGEN, CHAIN, XMULT, MATADOR, STONES, SPINNER, PLAIN);

@@ -74,6 +74,16 @@ public final class Assets {
     return orUnknown("assets/rules/" + id + ".png");
   }
 
+  /** 64 x 64: the scene of an event met on the way */
+  public static String event(String id) {
+    return orUnknown("assets/events/" + id + ".png");
+  }
+
+  /** 32 x 32: the small pictures of the menus (depth, daily dig, collection) */
+  public static String badge(String id) {
+    return orUnknown("assets/badges/" + id + ".png");
+  }
+
   /** 32 x 32 */
   public static String tool(String id) {
     return orUnknown("assets/tools/" + id + ".png");
