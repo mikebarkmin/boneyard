@@ -8,7 +8,7 @@ import boneyard.core.scoring.ScoreContext;
 public final class LastCall extends HouseRule {
 
   public LastCall() {
-    super("last_call", Rarity.RARE);
+    super("last_call", Rarity.EPIC);
   }
 
   private double factor() {

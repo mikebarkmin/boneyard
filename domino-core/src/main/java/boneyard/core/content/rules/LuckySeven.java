@@ -8,7 +8,7 @@ import boneyard.core.scoring.ScoreContext;
 public final class LuckySeven extends HouseRule {
 
   public LuckySeven() {
-    super("lucky_seven", Rarity.RARE);
+    super("lucky_seven", Rarity.EPIC);
   }
 
   private double factor() {

@@ -330,14 +330,15 @@ public final class RunState implements Serializable {
   }
 
   /**
-   * @param includeRare whether rare charms may come up
+   * @param includeRare whether rare and epic charms may come up
    * @return a random charm the run does not have and the player has unlocked, or null
    */
   public HouseRule randomCharm(Random r, boolean includeRare) {
     Set<String> exclude = new HashSet<>(this.lockedOf("rule:"));
     exclude.addAll(this.maxedCharms());
     if (!includeRare) {
-      HouseRules.all().stream().filter(h -> h.rarity() == Rarity.RARE).forEach(h -> exclude.add(h.id()));
+      HouseRules.all().stream().filter(h -> h.rarity() == Rarity.RARE || h.rarity() == Rarity.EPIC)
+          .forEach(h -> exclude.add(h.id()));
     }
     return HouseRules.random(r, exclude, this.favouredCharms(), this.ownedCharms());
   }

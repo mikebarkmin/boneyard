@@ -3,11 +3,13 @@
 
 Like the sounds (tools/build_sfx.py) the music is our own: notes written here, instruments made of
 sine partials, plucked strings and noise, a stone-room reverb. Every track is in A minor, the key
-of the scoring sounds, so a combo's rising notes always fit the music under it. Every track is a
+of the scoring sounds, so a combo's rising notes always fit the music under it. Synthesized wind
+and wildlife sit under the outdoor music, with a quiet hearth in the studio. Every track is a
 seamless loop: the reverb tail is wrapped round to the start.
 
     python3 tools/build_music.py            # writes the .ogg files (needs numpy, scipy, ffmpeg)
     python3 tools/build_music.py --bosses-only
+    python3 tools/build_music.py --rage-only   # only the rage variants, from the boss .ogg files
 
 Tracks (the game picks one per screen, see Music.java):
   title    the Boneyard theme: bone xylophone over an organ, a bell and a choir
@@ -15,6 +17,7 @@ Tracks (the game picks one per screen, see Music.java):
   studio   Ossa's studio: a waltz on harp and music box
   boss     fallback for a boss without a theme
   boss_*   a theme for each boss, keyed by its game ID
+  *_rage   each boss theme two semitones up and 12 % faster: the boss's second phase
 """
 import argparse
 from dataclasses import dataclass
@@ -25,7 +28,7 @@ from typing import Callable
 import wave
 
 import numpy as np
-from scipy.signal import fftconvolve
+from scipy.signal import butter, fftconvolve, sosfilt
 
 RATE = 44100
 OUT = os.path.join(os.path.dirname(__file__), "..", "domino-game", "src", "main", "resources", "assets", "music")
@@ -45,7 +48,7 @@ CHORDS = {
     "Am": ["A2", "E3", "A3", "C4", "E4"], "F": ["F2", "C3", "F3", "A3", "C4"],
     "Dm": ["D2", "A2", "D3", "F3", "A3"], "E": ["E2", "B2", "E3", "G#3", "B3"],
     "C": ["C3", "G3", "C4", "E4", "G4"], "G": ["G2", "D3", "G3", "B3", "D4"],
-    "Bb": ["A#2", "F3", "A#3", "D4", "F4"],
+    "Em": ["E2", "B2", "E3", "G3", "B3"], "Bb": ["A#2", "F3", "A#3", "D4", "F4"],
 }
 
 
@@ -71,10 +74,13 @@ def pad(freqs, seconds, bright=4.0, attack=1.2):
     t = t_of(seconds)
     y = np.zeros_like(t)
     vib = 1 + 0.003 * np.sin(2 * np.pi * 4.5 * t)
-    for f in freqs:
-        for cents in (-7, 0, 7):
+    for cents, drift in ((-8, 0.32), (0, 0), (8, 0.41)):
+        # Let the outer voices drift independently so their beating does not lock to the vibrato.
+        motion = vib + 0.002 * np.sin(2 * np.pi * drift * t)
+        time = np.cumsum(motion) / RATE
+        for f in freqs:
             ff = f * 2 ** (cents / 1200)
-            phase = 2 * np.pi * ff * np.cumsum(vib) / RATE + RNG.random() * 6.28
+            phase = 2 * np.pi * ff * time + RNG.random() * 6.28
             for n in range(1, 9):
                 y += np.sin(phase * n) * np.exp(-n / bright) / n
     return y * adsr(len(t), attack, min(1.5, seconds / 2)) / (len(freqs) * 3)
@@ -138,14 +144,14 @@ def pluck(freq, seconds=1.5, bright=0.5):
         block = 0.5 * (prev + np.roll(prev, 1)) * decay
         end = min(start + period, n + period)
         y[start:end] = block[: end - start]
-    return y[period:] * adsr(n, 0.002, 0.08)
+    return y[period:] * adsr(n, 0.002, 0.08) * RNG.uniform(0.9, 1.1)
 
 
 def bass(freq, seconds, sustain=False):
     t = t_of(seconds)
     env = adsr(len(t), 0.01, 0.2) if sustain else adsr(len(t), 0.005, 0.15, 0.6)
     return (np.sin(2 * np.pi * freq * t) + 0.35 * np.sin(4 * np.pi * freq * t)
-            + 0.1 * np.sin(6 * np.pi * freq * t)) * env
+            + 0.1 * np.sin(6 * np.pi * freq * t)) * env * RNG.uniform(0.9, 1.1)
 
 
 def bell(freq, seconds=4.0):
@@ -176,6 +182,14 @@ def tick(seconds=0.12):
 
 # ---- a track -----------------------------------------------------------------------------------
 
+def room_ir(room, seed):
+    rng = np.random.default_rng(seed)
+    t = t_of(room)
+    ir = rng.standard_normal(len(t)) * np.exp(-t / (room / 5))
+    ir[: int(RATE * 0.02)] = 0
+    return ir / np.sqrt(np.sum(ir ** 2))
+
+
 class Track:
     """A stereo buffer of a fixed length in beats; notes are added at beats, wrapped round."""
 
@@ -199,13 +213,7 @@ class Track:
         """Reverb, wrap the tail round (a seamless loop), a gentle limiter."""
         out = []
         for ch, seed in ((self.left, 1), (self.right, 2)):
-            rng = np.random.default_rng(seed)
-            n = int(RATE * room)
-            tt = np.arange(n) / RATE
-            ir = rng.standard_normal(n) * np.exp(-tt / (room / 5))
-            ir[: int(RATE * 0.02)] = 0
-            ir /= np.sqrt(np.sum(ir ** 2))
-            mixed = ch * (1 - wet) + fftconvolve(ch, ir)[: len(ch)] * wet * 1.6
+            mixed = ch * (1 - wet) + fftconvolve(ch, room_ir(room, seed))[: len(ch)] * wet * 1.6
             loop = mixed[: self.length].copy()
             tail = mixed[self.length:]
             loop[: len(tail)] += tail[: self.length]
@@ -230,6 +238,10 @@ def melody(track, bars, start_bar, beats_per_bar, voice, gain, pan=0.0, octave=0
 
 
 def save(name, y, peak=0.8):
+    # Taper the boundary briefly so independent Vorbis frames do not click on restart.
+    taper = np.linspace(0, 1, int(RATE * 0.005))[:, None]
+    y[:len(taper)] *= taper
+    y[-len(taper):] *= taper[::-1]
     pcm = (y * peak * 32767).astype(np.int16)
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
         tmp = f.name
@@ -239,10 +251,87 @@ def save(name, y, peak=0.8):
         w.setframerate(RATE)
         w.writeframes(pcm.tobytes())
     out = os.path.join(OUT, name + ".ogg")
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", tmp, "-c:a", "libvorbis", "-q:a", "4", out],
-                   check=True)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", tmp, "-c:a", "libvorbis", "-q:a", "4",
+                    "-fflags", "+bitexact", out], check=True)
     os.remove(tmp)
     print(f"{name}: {len(y) / RATE:.1f} s")
+
+
+# ---- ambience ----------------------------------------------------------------------------------
+
+def band_noise(noise, low, high, loop=False):
+    sos = butter(2, (low, high), btype="bandpass", fs=RATE, output="sos")
+    if loop:
+        # Start with the previous second so the filter is already settled at the seam.
+        return sosfilt(sos, np.r_[noise[-RATE:], noise])[RATE:]
+    return sosfilt(sos, noise)
+
+
+def add_wind(track, rng, dark=False):
+    """Stereo gusts with a brighter edge as they swell."""
+    t = np.arange(track.length) * (2 * np.pi / track.length)
+    seconds = track.length / RATE
+    # Whole numbers of gust cycles keep the modulation continuous at the loop point.
+    for pan in (-0.8, 0.8):
+        gust = 0.55 + 0.27 * np.sin(round(seconds / 5) * t + rng.uniform(0, 2 * np.pi))
+        gust += 0.18 * np.sin(round(seconds / 8) * t + rng.uniform(0, 2 * np.pi))
+        noise = rng.standard_normal(track.length)
+        wind = band_noise(noise, 45, 230 if dark else 400, loop=True)
+        wind += gust * band_noise(noise, 220 if dark else 360, 470 if dark else 1400, loop=True) * 0.45
+        track.add(wind * gust, 0, 0.035 if dark else 0.09, pan)
+
+
+def cricket(rng):
+    """A short train of rising chirps."""
+    duration = rng.uniform(0.03, 0.05)
+    t = t_of(duration)
+    pitch = rng.uniform(3400, 4600)
+    phase = 2 * np.pi * (pitch * t + 170 * t ** 2 / duration)
+    chirp = (np.sin(phase) + 0.18 * np.sin(phase * 2)) * np.sin(np.pi * t / duration) ** 2
+    gap = np.zeros(int(RATE * rng.uniform(0.04, 0.08)))
+    pulses = [np.r_[chirp * rng.uniform(0.65, 1), gap] for _ in range(rng.integers(3, 6))]
+    return np.concatenate(pulses)
+
+
+def owl():
+    """Two falling, rounded hoots with a breath between them."""
+    notes = []
+    for note, duration in (("A4", 0.28), ("G4", 0.55)):
+        t = t_of(duration)
+        phase = 2 * np.pi * hz(note) * (t - 0.025 * t ** 2 / duration)
+        notes.append((np.sin(phase) + 0.22 * np.sin(phase * 2)) * np.sin(np.pi * t / duration) ** 2)
+    return np.concatenate((notes[0] * 0.7, np.zeros(int(RATE * 0.14)), notes[1]))
+
+
+def add_graveyard(track, seed, hoot_positions):
+    rng = np.random.default_rng(seed)
+    add_wind(track, rng)
+    seconds = track.length / RATE
+    beats = seconds / track.beat
+    count = round(seconds / 15)
+    for i in range(count):
+        at = (i + rng.uniform(0.1, 0.9)) * beats / count
+        track.add(cricket(rng), at, rng.uniform(0.012, 0.02), (-1) ** i * rng.uniform(0.55, 0.95))
+    hoot = owl()
+    # Give the owl its own distant reflections without washing out the music.
+    for position in hoot_positions:
+        at = position * beats
+        track.add(hoot, at, 0.006, -0.25)
+        for pan, reflection_seed in ((-0.8, 3), (0.8, 4)):
+            track.add(fftconvolve(hoot, room_ir(3.2, reflection_seed)), at, 0.034, pan)
+
+
+def add_hearth(track):
+    rng = np.random.default_rng(42)
+    tone = band_noise(rng.standard_normal(track.length), 38, 105, loop=True)
+    track.add(tone, 0, 0.08, -0.15)
+    t = t_of(0.055)
+    env = adsr(len(t), 0.001, 0.012, 0.007)
+    for seconds in np.arange(0, track.length / RATE, 4):
+        at = (seconds + rng.uniform(0.1, 3.9)) / track.beat
+        if at < track.length / (RATE * track.beat):
+            click = band_noise(rng.standard_normal(len(t)), 450, rng.uniform(1300, 3200))
+            track.add(click * env, at, rng.uniform(0.025, 0.055), rng.uniform(-0.45, 0.1))
 
 
 # ---- the tracks --------------------------------------------------------------------------------
@@ -253,7 +342,7 @@ def title():
     tr = Track(72, 16 * 4)
     for i, c in enumerate(prog):
         notes = [hz(n) for n in CHORDS[c][1:]]
-        tr.add(organ(notes, tr.seconds(4) + 0.3), i * 4, 0.22, -0.2)
+        tr.add(organ(notes, tr.seconds(4) + 0.3), i * 4, 0.22 if i < 8 else 0.17, -0.2)
         tr.add(pad([hz(n) for n in CHORDS[c][2:]], tr.seconds(4) + 1.0), i * 4, 0.3, 0.3)
         tr.add(bass(hz(CHORDS[c][0]), tr.seconds(4), sustain=True), i * 4, 0.35)
         if i % 4 == 0:
@@ -271,29 +360,50 @@ def title():
     melody(tr, theme, 0, 4, bone, 0.5, 0.15)
     melody(tr, ending, 8, 4, bone, 0.5, 0.15)
     melody(tr, ending[4:], 12, 4, music_box, 0.18, -0.4, octave=1)
+    answer = ["-:2 E4:1 C4:1", "-:1 C4:1 F4:1 A4:1", "-:2 A3:1 D4:1", "B3:1 E4:1 -:1 G#3:1",
+              "-:2 A3:1 C4:1", "F4:1 -:1 A3:1 C4:1", "-:1 F4:1 E4:1 D4:1", "B3:1 G#3:1 E4:2"]
+    melody(tr, answer, 8, 4, lambda f: pluck(f, 1.6, 0.55), 0.2, 0.45)
+    add_graveyard(tr, 21, (0.46,))
     return tr.render(2.6, 0.32)
 
 
 def crypt():
-    """The plots: 32 bars of 4/4 at 80 bpm, calm, with room for the scoring sounds above."""
-    prog = ["Am", "C", "G", "Am", "F", "C", "Dm", "E"] * 4
-    tr = Track(80, 32 * 4)
+    """The plots: 48 bars of 4/4 at 80 bpm, with room for the scoring sounds."""
+    home = ["Am", "C", "G", "Am", "F", "C", "Dm", "E"] * 2
+    middle = ["F", "G", "Em", "Am", "Dm", "Am", "E", "E"] * 2
+    prog = home + middle + home
+    tr = Track(80, len(prog) * 4)
     for i, c in enumerate(prog):
-        tr.add(pad([hz(n) for n in CHORDS[c][1:4]], tr.seconds(4) + 1.2, bright=3.0, attack=1.6), i * 4, 0.32,
-               0.25 if i % 2 else -0.25)
-        root = hz(CHORDS[c][0])
-        tr.add(pluck(root, 2.0, 0.3), i * 4, 0.45)
-        tr.add(pluck(root * 1.5, 1.5, 0.3), i * 4 + 2.5, 0.25)
-        if 8 <= i < 16 or i >= 24:
-            # a music box remembers a tune, softly, over the second and fourth quarter
-            arp = CHORDS[c][2:]
-            for k in range(4):
-                tr.add(music_box(hz(arp[k % len(arp)]) * 2), i * 4 + k + 0.5, 0.06, 0.5 - 0.3 * k)
-        if i % 8 == 0:
+        notes = CHORDS[c]
+        pan = 0.25 if i % 2 else -0.25
+        if 16 <= i < 32:
+            # The plucked bass rests here, leaving the chord changes to the airier voices.
+            tr.add(pad([hz(n) for n in notes[2:]], tr.seconds(4) + 1.4, bright=2.3, attack=2.0),
+                   i * 4, 0.33, pan)
+            if i % 2 == 0:
+                tr.add(choir([hz(n) for n in notes[2:4]], tr.seconds(4) + 0.8), i * 4 + 0.5, 0.13, -pan)
+        else:
+            tr.add(pad([hz(n) for n in notes[1:4]], tr.seconds(4) + 1.2, bright=3.0, attack=1.6),
+                   i * 4, 0.32, pan)
+            tr.add(pluck(hz(notes[0]), 2.0, 0.3), i * 4, 0.45)
+            if i < 32 or i % 2 == 0:
+                tr.add(pluck(hz(notes[0]) * 1.5, 1.5, 0.3), i * 4 + 2.5, 0.25)
+        if i in (0, 8, 32, 40):
             tr.add(bell(hz("A2"), 5.0), i * 4, 0.16)
-    motif = ["E5:1 C5:1 A4:2", "-:4", "D5:1 B4:1 G4:2", "-:4", "F5:1 E5:1 C5:2", "-:4", "D5:1 E5:1 B4:2", "-:4"]
-    melody(tr, motif, 4, 4, bone, 0.22, -0.2)
-    melody(tr, motif, 20, 4, bone, 0.22, 0.2)
+    motif = ["E5:1 C5:1 A4:2", "-:4", "D5:1 B4:1 G4:2", "-:4", "A4:1 C5:1 F5:2", "-:4", "D5:1 A4:3", "-:4"]
+    echo = ["-:1 E5:1 C5:2", "G4:1 -:3", "-:4", "C5:1 A4:3"]
+    drift = ["A4:3 -:1", "-:4", "G4:2 E4:2", "-:4", "F4:3 -:1", "-:4", "E4:3 -:1", "-:4"]
+    answer = ["-:2 D5:1 B4:1", "-:4", "-:2 C5:2", "-:4",
+              "-:2 A4:1 E5:1", "-:4", "-:2 B4:2"]
+    reprise = ["A4:1 C5:1 E5:2", "-:4", "-:1 D5:1 G4:2", "A4:2 -:2",
+               "-:2 C5:1 A4:1", "-:4", "D5:1 F5:1 A4:2", "G#4:1 E4:2 -:1"]
+    melody(tr, motif, 0, 4, bone, 0.18, -0.2)
+    melody(tr, echo, 8, 4, music_box, 0.09, 0.3)
+    melody(tr, drift, 16, 4, lambda f: choir([f], 2.8), 0.10, 0.1)
+    melody(tr, answer, 25, 4, music_box, 0.08, -0.35)
+    melody(tr, reprise, 32, 4, bone, 0.18, 0.2)
+    melody(tr, echo[:2], 44, 4, music_box, 0.09, -0.3)
+    add_graveyard(tr, 22, (0.18, 0.78))
     return tr.render(2.8, 0.35)
 
 
@@ -315,6 +425,7 @@ def studio():
     # the second time round the harp takes the tune, the music box answers an octave up
     melody(tr, tune, 16, 3, lambda f: pluck(f, 1.4, 0.7), 0.42, 0.1)
     melody(tr, tune[::2], 17, 6, music_box, 0.12, 0.5, octave=1)
+    add_hearth(tr)
     return tr.render(1.8, 0.25)
 
 
@@ -342,6 +453,7 @@ def boss():
     lament = ["E5:4", "F5:2 E5:2", "F5:4", "E5:3 D5:1", "C5:2 B4:2", "C5:4", "B4:2 G#4:2", "B4:4"]
     melody(tr, lament, 8, 4, lambda f: choir([f], 2.6), 0.35, 0.3)
     melody(tr, ["A5:4", "-:4", "A#5:4", "-:4", "-:4", "A5:4", "G#5:4", "-:4"], 0, 4, bone, 0.18, -0.4)
+    add_wind(tr, np.random.default_rng(23), dark=True)
     return tr.render(2.4, 0.3)
 
 
@@ -351,6 +463,7 @@ class BossTheme:
     meter: int
     chords: tuple[str, ...]
     motif: tuple[str, ...]
+    ending: str
     lead: Callable[[float], np.ndarray]
     backing: Callable[[list[float], float], np.ndarray]
     bass_beats: tuple[float, ...]
@@ -364,6 +477,7 @@ BOSS_THEMES = {
         79, 4, ("Am", "Dm", "F", "E"),
         ("A4:1 A4:.5 C5:.5 E5:1 -:1", "D5:1 -:.5 A4:.5 F4:2",
          "F4:1 A4:1 C5:1 A4:1", "B4:1 G#4:1 E4:2"),
+        "B4:1 G#4:.5 B4:.5 E5:1 -:1",
         bone, organ, (0, 2.5), (1, 2, 3.5), tick,
     ),
     # A ticking ledger clock and a hurried music-box figure in five.
@@ -373,6 +487,7 @@ BOSS_THEMES = {
          "G4:.5 C5:.5 E5:.5 G5:.5 E5:1 D5:1 C5:1",
          "A4:.5 D5:.5 F5:.5 A5:.5 F5:1 E5:1 D5:1",
          "B4:.5 E5:.5 G#5:.5 E5:.5 B4:1 G#4:1 E4:1"),
+        "B4:.5 E5:.5 G#5:.5 B5:.5 E6:1 B5:.5 G#5:.5 E5:1",
         music_box, pad, (0, 2, 4), (0.5, 1.5, 2.5, 3.5, 4.5), tick,
     ),
     # A fast, plucked 3+3 figure with a low heel-stomp.
@@ -380,12 +495,14 @@ BOSS_THEMES = {
         124, 6, ("Am", "G", "F", "E"),
         ("A4:1 C5:1 E5:1 A5:1 E5:1 C5:1", "B4:1 D5:1 G5:2 D5:1 B4:1",
          "A4:1 C5:1 F5:1 C6:1 F5:1 A4:1", "G#4:1 B4:1 E5:2 B4:1 G#4:1"),
+        "G#4:1 B4:1 E5:1 B5:1 E5:.5 B4:.5 G#4:1",
         lambda f: pluck(f, 1.1, 0.85), organ, (0, 3), (0, 2, 3, 5), lambda: drum(0.35, 83),
     ),
     # Plainchant with measured, isolated bells.
     "purist": BossTheme(
         68, 3, ("Am", "Am", "Dm", "E"),
         ("E4:3", "A4:2 C5:1", "A4:1 F4:2", "G#4:1 E4:2"),
+        "B4:2 G#4:1",
         lambda f: choir([f], 2.3), organ, (0,), (0,), lambda: bell(hz("A2"), 2.0),
     ),
     # High frozen chimes with long gaps and a soft, wide pad.
@@ -393,6 +510,7 @@ BOSS_THEMES = {
         76, 4, ("Am", "F", "C", "G"),
         ("E6:1 A5:1 -:2", "-:1 C6:.5 A5:.5 F5:2",
          "G5:1 E6:1 C6:2", "D6:1 B5:1 -:2"),
+        "-:1 B5:.5 D6:.5 G6:1 -:1",
         music_box, pad, (0,), (), tick,
     ),
     # A greedy little low-register waltz with loose metallic rattling.
@@ -400,6 +518,7 @@ BOSS_THEMES = {
         107, 3, ("Am", "F", "Dm", "E"),
         ("A3:.5 C4:.5 E4:1 G4:1", "F3:1 A3:.5 C4:.5 F4:1",
          "D4:.5 F4:.5 A4:1 F4:1", "E4:1 G#3:.5 B3:.5 E4:1"),
+        "E4:.5 B4:.5 G#4:.5 E4:.5 B3:1",
         lambda f: pluck(f, 1.0, 0.45), pad, (0, 1.5), (1, 1.25, 2.5), lambda: bell(hz("E5"), 0.25),
     ),
     # Four notes in a mirror, with an off-center pulse.
@@ -407,6 +526,7 @@ BOSS_THEMES = {
         90, 4, ("Am", "C", "C", "Am"),
         ("A4:1 C5:1 E5:1 G5:1", "C5:1 E5:1 G5:1 B5:1",
          "B5:1 G5:1 E5:1 C5:1", "G5:1 E5:1 C5:1 A4:1"),
+        "G5:1 E5:.5 C5:.5 A4:1 A5:1",
         lambda f: bell(f, 1.5), choir, (0.5, 2.5), (3.5,), lambda: drum(0.4, 52),
     ),
     # A swung bone-xylophone hustle with walking bass.
@@ -414,6 +534,7 @@ BOSS_THEMES = {
         119, 4, ("Am", "Dm", "F", "E"),
         ("-:.67 A4:.33 C5:.67 E5:.33 G5:1 E5:1", "F5:.67 A5:.33 F5:1 D5:.67 C5:.33 A4:1",
          "C5:1 -:.67 A4:.33 F4:.67 A4:.33 C5:1", "B4:.67 G#4:.33 E4:1 -:.67 G#4:.33 B4:1"),
+        "B4:.67 E5:.33 G#5:.67 B5:.33 E5:1 -:.67 G#4:.33",
         bone, pad, (0, 1, 2, 3), (1, 2.67, 3), tick,
     ),
     # An unsteady seven-beat floor, falling notes and subsiding stone.
@@ -421,6 +542,7 @@ BOSS_THEMES = {
         115, 7, ("Am", "Dm", "Am", "E"),
         ("E4:1 C4:1 A3:1 -:2 E3:2", "F4:1 D4:1 A3:1 -:2 D3:2",
          "C4:1 B3:1 A3:1 -:2 E3:2", "B3:1 G#3:1 E3:1 -:2 E3:2"),
+        "B3:1 G#3:1 E3:1 -:1 B2:1 E2:2",
         lambda f: bell(f, 1.2), pad, (0, 3, 5), (0, 3, 3.25, 5), lambda: drum(0.7, 42),
     ),
     # A processional organ quotes the game's title theme over a funeral bell.
@@ -428,6 +550,7 @@ BOSS_THEMES = {
         84, 4, ("Am", "F", "Dm", "E"),
         ("A4:1 C5:.5 E5:.5 A5:1.5 G5:.5", "F5:1 E5:.5 C5:.5 A4:2",
          "D5:1 F5:.5 A5:.5 G5:1 F5:1", "E5:1.5 D5:.5 B4:1 G#4:1"),
+        "E5:1 G#5:.5 B5:.5 G#5:1 E5:1",
         lambda f: organ([f], 1.3), choir, (0, 1.5, 2, 3.5), (0, 2), lambda: drum(0.7, 48),
     ),
 }
@@ -452,25 +575,25 @@ def boss_theme(theme):
 
     melody(track, theme.motif, 0, theme.meter, theme.lead, 0.37, 0.12)
     melody(track, theme.motif, 4, theme.meter, theme.lead, 0.25, -0.3, octave=-1)
-    melody(track, theme.motif, 8, theme.meter, theme.lead, 0.40, 0.12)
+    melody(track, theme.motif[:-1] + (theme.ending,), 8, theme.meter, theme.lead, 0.40, 0.12)
     for bar in (8, 10):
         root = hz(CHORDS[theme.chords[bar % 4]][0])
         track.add(bell(root, 2.0), bar * theme.meter, 0.12, -0.18)
-    audio = track.render(2.4, 0.27)
-    # Taper the boundary briefly so independent Vorbis frames do not click on restart.
-    taper = np.linspace(0, 1, int(RATE * 0.005))[:, None]
-    audio[:len(taper)] *= taper
-    audio[-len(taper):] *= taper[::-1]
-    return audio
+    add_wind(track, np.random.default_rng(theme.bpm), dark=True)
+    return track.render(2.4, 0.27)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bosses-only", action="store_true", help="regenerate only the individual boss themes")
+    parser.add_argument("--rage-only", action="store_true", help="derive only the rage variants of the boss themes")
     args = parser.parse_args()
     os.makedirs(OUT, exist_ok=True)
+    if args.rage_only:
+        rage_variants()
+        return
     # Compose the boss themes before any other track so selective regeneration uses the same RNG.
-    # Save and restore the state so the existing tracks retain their original rendering.
+    # Keep the other tracks independent of the number and order of boss themes.
     original_state = RNG.bit_generator.state
     for name, theme in BOSS_THEMES.items():
         save("boss_" + name, boss_theme(theme), peak=0.56)
@@ -478,6 +601,23 @@ def main():
     if not args.bosses_only:
         for name, make in (("title", title), ("crypt", crypt), ("studio", studio), ("boss", boss)):
             save(name, make())
+    rage_variants()
+
+
+RAGE = 2 ** (2 / 12)   # two semitones up; played faster by the same factor
+
+
+def rage_variants():
+    """A boss's second phase: its theme raised two semitones, so it plays 12 % faster and tenser.
+    Resampling keeps the loop seamless, since the whole file is stretched alike."""
+    for name in sorted(os.listdir(OUT)):
+        if not name.startswith("boss") or not name.endswith(".ogg") or name.endswith("_rage.ogg"):
+            continue
+        src = os.path.join(OUT, name)
+        dst = os.path.join(OUT, name[:-4] + "_rage.ogg")
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-af",
+                        f"asetrate=44100*{RAGE:.6f},aresample=44100", "-c:a", "libvorbis", "-q:a", "4", dst],
+                       check=True)
 
 
 if __name__ == "__main__":

@@ -104,4 +104,9 @@ public class EventStage extends BaseStage {
     }
     return I18n.t("event." + event.id() + "." + outcome.key(), args);
   }
+
+  @Override
+  public void whenKeyPressed(org.openpatch.scratch.KeyCode key) {
+    this.escapeToPause(key, this.run, () -> new EventStage(this.run));
+  }
 }

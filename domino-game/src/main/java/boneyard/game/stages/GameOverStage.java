@@ -81,8 +81,10 @@ public class GameOverStage extends BaseStage {
         {I18n.t("over.seed"), boneyard.core.run.SeedCode.format(run.seed())}};
     double y = 80;
     // the seed can be copied and shared: the same code gives the same run
-    this.add(new UiButton(I18n.t("seed.copy.short"), -8, 80 - 19 * (rows.length - 1), 60, 18,
-        "button_blue", () -> boneyard.game.Clipboard.copy(boneyard.core.run.SeedCode.format(run.seed()))));
+    UiButton copy = new UiButton(I18n.t("seed.copy.short"), 0, 80 - 19 * (rows.length - 1), 60, 18,
+        "button_blue", () -> boneyard.game.Clipboard.copy(boneyard.core.run.SeedCode.format(run.seed())));
+    copy.setPosition(-38 + copy.getWidth() / 2, copy.getY());   // grows to the right, away from the seed
+    this.add(copy);
     for (String[] row : rows) {
       this.add(new Label(row[0], -276, y, Style.TEXT, Style.MUTED, TextAlign.LEFT, 0));
       this.add(new Label(row[1], -44, y, Style.TEXT, Style.BONE, TextAlign.RIGHT, 0));

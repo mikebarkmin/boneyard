@@ -18,13 +18,12 @@ public final class Style {
   public static final Color MUTED = new Color(170, 178, 196);
   public static final Color GOOD = new Color(120, 220, 160);
   public static final Color BAD = new Color(255, 110, 110);
-  /** The colours of a charm's tiers, I to IV. */
-  private static final Color[] TIERS = {new Color(241, 233, 214), new Color(110, 190, 255), new Color(200, 140, 255),
-      new Color(255, 120, 110)};
-
-  /** @return the colour of a charm tier (1 to 4) */
+  /**
+   * @return the colour of a charm tier's numeral (1 to 4): always light brass, so it never reads as
+   *     a rarity (grey, green, blue, purple) and stands out on the many bone-white icons
+   */
   public static Color tier(int tier) {
-    return TIERS[Math.max(0, Math.min(TIERS.length - 1, tier - 1))];
+    return BRASS_LIGHT;
   }
 
   /**

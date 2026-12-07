@@ -188,8 +188,5 @@ class RunTest {
     assertTrue(shop.buy(shop.items().get(0)));
     assertEquals(before - 1, shop.items().size());
     assertTrue(shop.reroll());
-    int size = run.bag().size();
-    assertTrue(shop.removeStone(run.bag().get(0)));
-    assertEquals(size - 1, run.bag().size());
   }
 }

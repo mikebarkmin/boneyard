@@ -34,8 +34,29 @@ public final class Bot {
     this.strategy = strategy;
   }
 
-  /** One staged sequence of placements and the score it previews. */
-  private record Line(List<Placement> moves, long score) {}
+  /**
+   * One staged sequence of placements, the score it previews, and its rank: the score plus what
+   * the seals it breaks are worth to the bot.
+   */
+  private record Line(List<Placement> moves, long score, long rank) {}
+
+  /**
+   * A boss's seal is worth a tenth of the score line: a skipped move, and with the last one the
+   * boss's rule lifted. The last seal is worth twice as much.
+   */
+  private static long sealValue(TableState table, List<Placement> moves) {
+    if (table.boss() == null || table.boss().isBroken()) {
+      return 0;
+    }
+    List<boneyard.core.model.Pos> seals = table.boss().seals();
+    long hits = moves.stream().flatMap(m -> java.util.stream.Stream.of(m.first(), m.second()))
+        .filter(seals::contains).distinct().count();
+    if (hits == 0) {
+      return 0;
+    }
+    long value = hits * table.target() / 10;
+    return hits >= seals.size() ? value * 2 : value;
+  }
 
   public TableOffer chooseOffer(RunState run) {
     // prefer the table with the better reward per score line
@@ -95,7 +116,7 @@ public final class Bot {
   }
 
   private Line bestLine(TableState table) {
-    List<Line> frontier = List.of(new Line(List.of(), 0));
+    List<Line> frontier = List.of(new Line(List.of(), 0, 0));
     Line best = null;
     for (int depth = 0; depth < table.maxPerPlay(); depth++) {
       List<Line> next = new ArrayList<>();
@@ -111,7 +132,7 @@ public final class Bot {
             table.unstage();
             List<Placement> moves = new ArrayList<>(line.moves());
             moves.add(move);
-            next.add(new Line(moves, score));
+            next.add(new Line(moves, score, score + sealValue(table, moves)));
           }
         }
         for (int i = 0; i < line.moves().size(); i++) {
@@ -121,9 +142,9 @@ public final class Bot {
       if (next.isEmpty()) {
         break;
       }
-      next.sort(Comparator.comparingLong(Line::score).reversed());
+      next.sort(Comparator.comparingLong(Line::rank).reversed());
       frontier = next.subList(0, Math.min(this.beam, next.size()));
-      if (best == null || frontier.get(0).score() > best.score()) {
+      if (best == null || frontier.get(0).rank() > best.rank()) {
         best = frontier.get(0);
       }
     }

@@ -791,15 +791,123 @@ def frame(size, fill, border, outer=INK0, light=None, shade=None) -> Image.Image
     return img
 
 
-def button(fill, light, shade) -> Image.Image:
+# A button is a carved tablet: a rounded slab with light on its top and left edge, a darker lip
+# below it (its thickness), and a brass stud in each corner. Everything that is not flat colour
+# sits in the 4 px borders, which the nine-slice keeps (top 4, right 4, bottom 5, left 4).
+BUTTON = [
+    "..kkkkkkkkkkkk..",
+    ".kLLLLLLLLLLLLk.",
+    "kLLLLLLLLLLLLLSk",
+    "kLLsFFFFFFFFsFSk",
+    "kLFFFFFFFFFFFFSk",
+    "kLFFFFFFFFFFFFSk",
+    "kLFFFFFFFFFFFFSk",
+    "kLFFFFFFFFFFFFSk",
+    "kLFFFFFFFFFFFFSk",
+    "kLFFFFFFFFFFFFSk",
+    "kLFFFFFFFFFFFFSk",
+    "kLsFFFFFFFFFFsSk",
+    "kSSSSSSSSSSSSSSk",
+    "kDDDDDDDDDDDDDDk",
+    ".kDDDDDDDDDDDDk.",
+    "..kkkkkkkkkkkk..",
+]
+# Held down: the slab sinks onto its lip, so the lip is gone and a shadow falls along the top.
+BUTTON_PRESSED = [
+    "................",
+    "..kkkkkkkkkkkk..",
+    ".kDDDDDDDDDDDDk.",
+    "kDSSSSSSSSSSSSSk",
+    "kSFsFFFFFFFFsFFk",
+    "kSFFFFFFFFFFFFFk",
+    "kSFFFFFFFFFFFFFk",
+    "kSFFFFFFFFFFFFFk",
+    "kSFFFFFFFFFFFFFk",
+    "kSFFFFFFFFFFFFFk",
+    "kSFFFFFFFFFFFFFk",
+    "kSFFFFFFFFFFFFFk",
+    "kSsFFFFFFFFFFsFk",
+    "kSFFFFFFFFFFFFFk",
+    ".kFFFFFFFFFFFFk.",
+    "..kkkkkkkkkkkk..",
+]
+
+
+def button(fill, light, shade, lip, stud=BRASS3, pressed=False) -> Image.Image:
     img = canvas(16, 16)
-    rect(img, 0, 0, 15, 15, INK0)
-    rect(img, 1, 1, 14, 13, fill)
-    rect(img, 1, 14, 14, 14, shade)
-    rect(img, 1, 1, 14, 1, light)
-    rect(img, 1, 1, 1, 13, light)
-    for x, y in ((0, 0), (15, 0), (0, 15), (15, 15)):
-        px(img, x, y, CLEAR)
+    plot(img, 0, 0, BUTTON_PRESSED if pressed else BUTTON,
+         {"k": INK0, "L": light, "F": fill, "S": shade, "D": lip, "s": stud})
+    return img
+
+
+# A panel: a dark slab in a brass rim, bevelled (light on top and left), a dark inner line, and a
+# brass rivet at each corner. Its borders are 4 px all round (Panel.java).
+PANEL = [
+    ".kkkkkkkkkkkkkk.",
+    "kRYYYYYYYYYYYYRk",
+    "kYrYYYYYYYYYYrbk",
+    "kYYiiiiiiiiiibbk",
+    "kYYiFFFFFFFFibbk",
+    "kYYiFFFFFFFFibbk",
+    "kYYiFFFFFFFFibbk",
+    "kYYiFFFFFFFFibbk",
+    "kYYiFFFFFFFFibbk",
+    "kYYiFFFFFFFFibbk",
+    "kYYiFFFFFFFFibbk",
+    "kYYiFFFFFFFFibbk",
+    "kYYiiiiiiiiiibbk",
+    "kYrbbbbbbbbbbrbk",
+    "kRbbbbbbbbbbbbRk",
+    ".kkkkkkkkkkkkkk.",
+]
+
+
+def panel(fill, rim, rim_dark, rivet, rivet_dark, inner=INK0) -> Image.Image:
+    img = canvas(16, 16)
+    plot(img, 0, 0, PANEL, {"k": INK0, "Y": rim, "b": rim_dark, "R": rivet, "r": rivet_dark, "i": inner,
+                            "F": fill})
+    return img
+
+
+def frame_panel() -> Image.Image:
+    """The big panel: a bevelled brass rim three pixels wide, an inked groove inside it, and a
+    riveted brass plate on each corner. 20 x 20 with 6 px borders (Panel.java)."""
+    n = 20
+    img = canvas(n, n, INK1)
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, n - 1, n - 1), outline=rgba(INK0))
+    lit, mid, dark = (BRASS3, BRASS2, BRASS1), (BRASS2, BRASS2, BRASS1), (BRASS1, BRASS0, BRASS0)
+    for ring in range(1, 4):
+        a, b = ring, n - 1 - ring
+        top_left = (lit, mid, dark)[ring - 1][0]
+        bottom_right = (lit, mid, dark)[ring - 1][2] if ring == 3 else BRASS1 if ring == 1 else BRASS0
+        d.line((a, a, b, a), fill=rgba(top_left))
+        d.line((a, a, a, b), fill=rgba(top_left))
+        d.line((a, b, b, b), fill=rgba(bottom_right))
+        d.line((b, a, b, b), fill=rgba(bottom_right))
+    d.rectangle((4, 4, n - 5, n - 5), outline=rgba(INK0))
+    d.line((5, 5, n - 6, 5), fill=rgba(INK0))            # a shadow under the top rim
+    for cx, cy in ((0, 0), (n - 6, 0), (0, n - 6), (n - 6, n - 6)):
+        plot(img, cx, cy, [".kkkk.", "kYYYyk", "kYWYyk", "kYYybk", "kyybbk", ".kkkk."],
+             {"k": INK0, "Y": BRASS3, "y": BRASS2, "b": BRASS1, "W": BRASS4})
+    for x, y in ((0, 0), (n - 1, 0), (0, n - 1), (n - 1, n - 1)):
+        img.putpixel((x, y), CLEAR)
+    return img
+
+
+RARITY = {"common": (GREY3, GREY4, GREY5), "uncommon": (TEAL1, TEAL4, MINT), "rare": (BLUE0, BLUE2, BLUE3),
+          "epic": (PURP0, PURP1, WHITE), "relic": (RED0, RED2, RED3)}
+
+
+def rarity_ring(dim, bright) -> Image.Image:
+    """A 36 x 36 ring round a 32 x 32 icon slot: a thin rim with bright corner brackets."""
+    img = canvas(36, 36)
+    d = ImageDraw.Draw(img)
+    d.rectangle((1, 1, 34, 34), outline=rgba(dim))
+    for x, y, dx, dy in ((1, 1, 1, 1), (34, 1, -1, 1), (1, 34, 1, -1), (34, 34, -1, -1)):
+        for i in range(5):
+            px(img, x + dx * i, y, bright)
+            px(img, x, y + dy * i, bright)
     return img
 
 
@@ -820,18 +928,44 @@ def build_ui() -> None:
         plot(lock, 0, 0, rows, {"k": INK0, "B": BONE3, "b": BONE1, "Y": BRASS3, "y": BRASS1, "G": GREY4,
                                 "g": GREY3})
         save(lock, out("ui", name + ".png"), always=True)
-    save(frame((16, 16), INK1, BRASS1, light=INK2), out("ui", "panel.png"))
-    save(frame((16, 16), INK0, INK2), out("ui", "panel_dark.png"))
+    save(frame_panel(), out("ui", "panel.png"), always=True)
+    save(panel(INK0, INK2, INK1, GREY4, INK2), out("ui", "panel_dark.png"), always=True)
     save(frame((16, 16), INK2, BRASS2, light=GREY3), out("ui", "card.png"))
     save(frame((16, 16), INK2, BRASS4, light=GREY3), out("ui", "card_hover.png"))
+    # a charm's rarity, at a glance: the card's rim and a ring round its slot take its colour
+    # (common grey, uncommon green, rare blue, epic purple, a boss relic crimson); other cards stay brass
+    for rarity, (dim, rim, bright) in RARITY.items():
+        save(frame((16, 16), INK2, rim, light=GREY3), out("ui", f"card_{rarity}.png"), always=True)
+        save(rarity_ring(dim, bright), out("ui", f"ring_{rarity}.png"), always=True)
+    # a boss's seal on a grid cell: a wax seal with a bone rune, to be broken by a stone
+    seal = canvas(20, 20)
+    plot(seal, 3, 3, ["....kkkkkk....", "..kkRRRRRRkk..", ".kRRrrrrrrRRk.", ".kRrrBrrBrrRk.", "kRrrrBrrBrrrRk",
+                      "kRrrrBBBBrrrRk", "kRrrrrBBrrrrRk", "kRrrrrBBrrrrRk", "kRrrrBrrBrrrRk", ".kRrrBrrBrrRk.",
+                      ".kRRrrrrrrRRk.", "..kkRRRRRRkk..", "....kkkkkk...."],
+         {"k": INK0, "R": RED2, "r": RED1, "B": BONE3})
+    save(seal, out("ui", "seal.png"), always=True)
+    # the cell a boss's next move takes: red hatching and a dashed red rim, unlike the brass
+    # corner brackets of an open end
+    threat = canvas(20, 20)
+    for y in range(20):
+        for x in range(20):
+            edge = x in (0, 19) or y in (0, 19)
+            if edge and (x + y) % 4 < 2:
+                px(threat, x, y, RED3)
+            elif not edge and (x + y) % 5 == 0:
+                px(threat, x, y, RED2 + (150,) if len(RED2) == 3 else RED2)
+    save(threat, out("ui", "threat.png"), always=True)
+    # fill, light edge, shaded edge, lip; hover lifts every shade a step
     variants = {
-        "button": (RED2, RED3, RED0), "button_hover": (RED3, BONE4, RED1),
-        "button_green": (TEAL3, TEAL4, TEAL1), "button_green_hover": (TEAL4, MINT, TEAL2),
-        "button_blue": (BLUE1, BLUE2, BLUE0), "button_blue_hover": (BLUE2, BLUE3, BLUE1),
-        "button_disabled": (INK2, GREY3, INK1),
+        "button": (RED2, RED3, RED1, RED0), "button_hover": (RED3, BONE4, RED2, RED0),
+        "button_green": (TEAL3, TEAL4, TEAL2, TEAL1), "button_green_hover": (TEAL4, MINT, TEAL3, TEAL1),
+        "button_blue": (BLUE1, BLUE2, BLUE0, INK1), "button_blue_hover": (BLUE2, BLUE3, BLUE1, BLUE0),
     }
     for name, colors in variants.items():
-        save(button(*colors), out("ui", name + ".png"))
+        save(button(*colors), out("ui", name + ".png"), always=True)
+        if not name.endswith("_hover"):
+            save(button(*colors, pressed=True), out("ui", name + "_pressed.png"), always=True)
+    save(button(INK2, GREY3, INK1, INK0, stud=GREY3), out("ui", "button_disabled.png"), always=True)
     for name, (fill, light) in {"chip_points": (BLUE1, BLUE2), "chip_mult": (RED1, RED2),
                                 "chip_souls": (TEAL3, TEAL4), "chip_score": (BRASS1, BRASS2)}.items():
         save(frame((12, 12), fill, light), out("ui", name + ".png"))
@@ -858,6 +992,14 @@ def build_ui() -> None:
     plot(img, 0, 0, [".w.", "www", ".w."], {"w": WHITE})
     save(img, out("ui", "spark.png"))
     save(canvas(4, 4, WHITE), out("ui", "white.png"))
+    # a soft dark strip behind text over a busy scene: ink, more see-through towards the edges, in
+    # hard steps (nine-slice, 4 px borders)
+    img = Image.new("RGBA", (12, 12), CLEAR)
+    for ring, alpha in enumerate((50, 90, 120, 140, 150, 150)):
+        ImageDraw.Draw(img).rectangle((ring, ring, 11 - ring, 11 - ring), fill=rgba(INK0, alpha))
+    for x, y in ((0, 0), (11, 0), (0, 11), (11, 11)):
+        img.putpixel((x, y), CLEAR)
+    save(img, out("ui", "shade.png"), always=True)
     save(canvas(112, 72), out("ui", "fire_canvas.png"))   # empty: the soul fire shader paints it
     save(canvas(4, 4, TEAL1), out("ui", "screen.png"))
     print("ui: done")

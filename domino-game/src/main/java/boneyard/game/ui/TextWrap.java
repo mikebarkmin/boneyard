@@ -14,6 +14,12 @@ public final class TextWrap {
     return TextLayout.of(text, font, font.roundToPixelGrid(size), maxWidth);
   }
 
+  /** The distance from one line to the next at the standard text size, in stage pixels. */
+  public static double lineHeight() {
+    var lines = layout("A\nA", Style.TEXT, 0).lines();
+    return lines.get(1).baseline() - lines.get(0).baseline();
+  }
+
   /** The width of a line at the standard text size, in stage pixels. */
   public static double width(String line) {
     return layout(line, Style.TEXT, 0).width();

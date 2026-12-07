@@ -2,11 +2,15 @@ package boneyard.core.content.bosses;
 
 import boneyard.core.content.Boss;
 import boneyard.core.model.CellType;
+import boneyard.core.model.Pos;
 import boneyard.core.run.TableState;
 import boneyard.core.scoring.Pattern;
 import boneyard.core.scoring.ScoreContext;
 
-/** The Accountant switches Fives off for the first two plays and lays out minus cells. */
+/**
+ * The Accountant switches Fives off for the first two plays, lays out minus cells, and after every
+ * play taxes the cells in front of the play: two more minus cells.
+ */
 public final class Accountant extends Boss {
 
   public Accountant() {
@@ -22,6 +26,11 @@ public final class Accountant extends Boss {
         }
       }
     }
+  }
+
+  @Override
+  protected void change(TableState table, Pos p) {
+    table.grid().cell(p).setType(CellType.MINUS);
   }
 
   @Override

@@ -31,6 +31,12 @@ public final class Music {
     play(Assets.exists(path(theme)) ? theme : BOSS);
   }
 
+  /** The boss rages: its theme, two semitones up and faster (or the shared boss track's). */
+  public static void playRage(Boss boss) {
+    String theme = "boss_" + boss.id() + "_rage";
+    play(Assets.exists(path(theme)) ? theme : BOSS + "_rage");
+  }
+
   /** Plays a track; the one playing already plays on. */
   public static void play(String track) {
     try {

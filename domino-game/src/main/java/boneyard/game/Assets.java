@@ -19,6 +19,7 @@ public final class Assets {
   public static final String SHADER_LOGO = "assets/shaders/logo.frag";
   public static final String SHADER_WIPE = "assets/shaders/wipe.frag";
   public static final String SHADER_SOULFIRE = "assets/shaders/soulfire.frag";
+  public static final String SHADER_SHINE = "assets/shaders/shine.frag";
 
   private Assets() {}
 

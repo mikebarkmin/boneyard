@@ -5,7 +5,10 @@ import boneyard.core.model.CellType;
 import boneyard.core.model.Pos;
 import boneyard.core.run.TableState;
 
-/** The Hoarder: one stone less in your hand, and your gold cells turn into cracked cells. */
+/**
+ * The Hoarder: one stone less in your hand, your gold cells turn into open graves, and after every
+ * play two cells in front of the play crack open: a stone laid there is lost after the table.
+ */
 public final class Hoarder extends Boss {
 
   public Hoarder() {
@@ -25,5 +28,10 @@ public final class Hoarder extends Boss {
         table.grid().cell(p).setType(CellType.CRACKED);
       }
     }
+  }
+
+  @Override
+  protected void change(TableState table, Pos p) {
+    table.grid().cell(p).setType(CellType.CRACKED);
   }
 }

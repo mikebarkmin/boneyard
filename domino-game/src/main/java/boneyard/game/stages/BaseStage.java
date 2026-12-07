@@ -1,14 +1,17 @@
 package boneyard.game.stages;
 
 import boneyard.game.Assets;
+import boneyard.game.I18n;
 import boneyard.game.Session;
 import boneyard.game.Sfx;
+import boneyard.game.Style;
 import boneyard.game.fx.Background;
 import boneyard.game.fx.ScreenFx;
 import boneyard.game.ui.Input;
 import boneyard.game.ui.Overlay;
 import boneyard.game.ui.Tooltip;
 import java.util.function.Supplier;
+import org.openpatch.scratch.KeyCode;
 import org.openpatch.scratch.MouseCode;
 import org.openpatch.scratch.Stage;
 import org.openpatch.scratch.Transition;
@@ -91,5 +94,39 @@ public abstract class BaseStage extends Stage {
 
   protected boolean isOverlayOpen() {
     return this.overlay != null && this.overlay.isOpen();
+  }
+
+  /**
+   * Escape on a screen between tables (the shop, the next plot, a relic, an event): closes an open
+   * window, else opens the pause menu. The table has its own menu (TableStage#showMenu).
+   *
+   * @param self builds this screen again, for the way back from the settings
+   * @return whether the key was Escape
+   */
+  protected boolean escapeToPause(KeyCode key, boneyard.core.run.RunState run, Supplier<? extends Stage> self) {
+    if (key != KeyCode.ESCAPE) {
+      return false;
+    }
+    if (this.isOverlayOpen()) {
+      this.closeOverlay();
+    } else {
+      this.openPause(run, self);
+    }
+    return true;
+  }
+
+  /**
+   * The pause menu between tables: resume, the settings, back to the title screen (the run is
+   * saved on every one of these screens, so "Continue run" picks it up again), and the seed.
+   */
+  void openPause(boneyard.core.run.RunState run, Supplier<? extends Stage> self) {
+    Overlay o = this.openOverlay(224, 222);
+    o.title(I18n.t("menu.title"), 84, Style.BRASS_LIGHT);
+    o.button(I18n.t("button.resume"), 0, 44, 150, this::closeOverlay);
+    o.button(I18n.t("button.settings"), 0, 18, 150, () -> this.go(() -> new SettingsStage(self)));
+    o.button(I18n.t("menu.main"), 0, -8, 150, () -> this.go(TitleStage::new));
+    String code = boneyard.core.run.SeedCode.format(run.seed());
+    o.label(I18n.t("menu.seed", code), 0, -38, Style.TEXT, Style.MUTED);
+    o.button(I18n.t("seed.copy"), 0, -62, 164, () -> boneyard.game.Clipboard.copy(code));
   }
 }

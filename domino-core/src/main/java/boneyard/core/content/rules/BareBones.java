@@ -10,7 +10,7 @@ import boneyard.core.scoring.ScoreContext;
 public final class BareBones extends GrowingCharm {
 
   public BareBones() {
-    super("bare_bones", Rarity.UNCOMMON, 0.04);
+    super("bare_bones", Rarity.RARE, 0.04);
   }
 
   @Override

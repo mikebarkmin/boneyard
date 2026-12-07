@@ -9,7 +9,7 @@ import boneyard.core.scoring.ScoreContext;
 public final class Crossroads extends GrowingCharm {
 
   public Crossroads() {
-    super("crossroads", Rarity.UNCOMMON, 0.33);
+    super("crossroads", Rarity.RARE, 0.33);
   }
 
   @Override

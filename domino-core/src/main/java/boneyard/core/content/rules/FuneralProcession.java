@@ -9,7 +9,7 @@ import boneyard.core.scoring.ScoreContext;
 public final class FuneralProcession extends GrowingCharm {
 
   public FuneralProcession() {
-    super("funeral_procession", Rarity.UNCOMMON, 0.05);
+    super("funeral_procession", Rarity.RARE, 0.05);
   }
 
   @Override

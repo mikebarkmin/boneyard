@@ -1,6 +1,6 @@
-# BONEYARD — Domino Roguelike (working title)
+# BONEYARD — Domino Roguelite (working title)
 
-> A roguelike about building combos on a shared domino board.
+> A roguelite about building combos on a shared domino board.
 > The goal is a score line, as in Balatro, but the scoring comes from classic domino
 > variants (All Fives, Bergen, Matador). The rule-bending is inspired by Gambonanza.
 > Built with **scratch-for-java** and meant to be a clean **reference implementation**
@@ -133,7 +133,7 @@ Fives triggers (+30 pts, +2 mult) and Bergen triggers (+20 pts, +2 mult). With 9
 
 The score lines grow about **240×** from crypt 1 to crypt 8
 (`RunState.HALL_TARGETS`: 200, 450, 1,100, 2,600, 6,400, 14,000, 27,000, 48,000; the second
-table of a crypt ×1.5, the boss ×2, the King ×2). Adding points cannot keep up with that: a run is won by
+table of a crypt ×1.5, the boss ×3, the King ×3). Adding points cannot keep up with that: a run is won by
 **multiplying**. The sources of growth, from steady to explosive:
 
 - **Pattern levels** (flash sheets, one on each counter of Ossa's): each level adds points *and* +2 or +3
@@ -161,8 +161,13 @@ table of a crypt ×1.5, the boss ×2, the King ×2). Adding points cannot keep u
   *Pauper's Grave* and *Reliquary* (×0.3 per enchanted stone in the bag; enchantments then come up
   twice as often).
 - **Ossa's counter**: six spots, each with any kind of offer (charm 36 %, enchantment 22 %, stone
-  15 %, tool 12 %, grave good 15 %), a reroll that costs more each time, and two services: grinding
-  a stone away, and **levelling any pattern** (3 souls plus its level). Flash
+  15 %, tool 12 %, grave good 15 %), a reroll that costs more each time, and one service: **levelling any pattern** (3 souls plus its
+  level). Thinning the bag is no service any more: the **saw**, a tool on her counter, does it.
+- **Charm rarity**: common (grey, 5 souls), uncommon (green, 7), rare (blue, 9), epic (purple, 11);
+  boss relics are crimson. A charm spot first rolls a tier (55 / 30 / 12 / 3 %), then a charm in it,
+  so the odds do not depend on how many charms a tier holds. The seven rares were the strongest
+  uncommons in a bot simulation; the three epics are the former rares. The colour shows on the card
+  rim and the slot ring, and rare charms and up shine, so the descriptions no longer name the tier. Flash
   sheets are no longer sold; one is still among the keepsakes (two levels at once).
 - **Enchanted stones**: rotten ×2, wishbone +8 Mult, and so on.
 
@@ -332,24 +337,48 @@ its twist fits that material. Each stone back shows a skull over crossed bones.
 
 ---
 
-## 3. Bosses: they twist the rules and the grid
+## 3. Bosses: they twist the rules and fight over the grid
 
-Bosses do not play stones. Each boss brings a **rule twist** and/or a **grid twist**.
-Both are **shown before the table starts**, together with the grid, so you can plan around them.
-This matters for fairness: a boss is a puzzle to solve, not a surprise.
+Bosses do not play stones. Each boss brings a **rule twist** and, after every play, a **move** on
+the grid, aimed at the open ends where the play goes on. Its next move is **shown before you play**
+(red hatching on the cells it will take), so a boss is a puzzle, not a surprise: a stone laid on a
+threatened cell takes it from the boss. A move never leaves the hand without a legal stone; if it
+would, the boss takes it back.
 
-| Boss | Rule twist | Grid twist |
-|---|---|---|
-| **The Mason** | – | Builds a wall pattern that cuts the grid into narrow corridors. |
-| **The Accountant** | Fives is disabled for the first 2 plays. | Minus `−2` cells on every cell whose row + column is a multiple of 5. |
-| **The Matador** | Stones may *only* join when the numbers sum to 7. | Restricted cells that accept only halves showing 6/1, 5/2 or 4/3. |
-| **The Purist** | Doubles give no points. | A band of "doubles only" cells across the middle. |
-| **The Frost** | – | 2 curse `×0.5` cells. After each play, one adjacent cell also freezes. |
-| **The Hoarder** | Hand size −1. | Gold cells turn into cracked cells. |
-| **The Mirror** | A pattern that triggered last play scores 0 this play. | The grid is mirrored: placing on one side also blocks the mirrored cell. |
-| **The Gambler** | – | Dice cells: random mult between ×0.5 and ×3, rolled when a stone lands. |
-| **The Collapse** | – | After every second play, the outermost ring of free cells becomes wall. |
-| **Final: The Boneyard King** | Takes a new rule twist every play, from the bosses beaten earlier. | Fog over half the grid. |
+A boss fight has three parts, the same for every boss (`Boss`):
+
+- **Seals.** Three wax seals lie on the grid. A stone on a seal breaks it, and the boss skips its
+  next move. Break all three and the boss is beaten before the score: it moves no more, and its rule
+  is lifted (the Matador's joints are free again, the Hoarder gives the stone back). So every play
+  asks: chase points, or break the boss?
+- **Rage.** After your second play, or at half the score line if that comes first, the boss rages: its
+  moves take twice as many cells, the screen shakes, and its theme plays two semitones up and
+  faster (`*_rage.ogg`).
+- **Feedback.** Seal pips beside the portrait, the next move under it ("Next: 2 walls"), the changed
+  cells pulse with a sound of their own, and the status line says what happened.
+
+| Boss | Rule twist | Start | Move (cells; doubled in the rage) |
+|---|---|---|---|
+| **The Mason** | – | Four pillars. | Walls 2 cells in front of your stones. |
+| **The Accountant** | Fives is disabled for the first 2 plays. | Broken bones (`−2`) across the grid. | Taxes 2 cells: broken bones. |
+| **The Matador** | Stones may *only* join when the numbers sum to 7. | – | His cape: 2 cells take only stones summing to 7. |
+| **The Purist** | Doubles give no points. | A band of "doubles only" cells across the middle. | 2 more cells take doubles only. |
+| **The Frost** | – | 2 curse `×0.5` cells. | The frost creeps 1 cell on, toward your stones. |
+| **The Hoarder** | Hand size −1. | Wisps turn into open graves. | Cracks 2 cells open (a stone there leaves the bag). |
+| **The Mirror** | A pattern that triggered last play scores 0 this play. | – | Walls the cells mirrored from your stones (in the rage, top to bottom too). Not shown ahead: your play is its plan. |
+| **The Gambler** | – | 5 bone dice: random mult ×0.5 to ×3. | Throws 2 dice in front of your stones. |
+| **The Collapse** | – | – | The edge (row or column) farthest from your stones falls in. |
+| **Final: The Boneyard King** | A different pattern switched off every play. | Fog over half the grid. | The fog grows back over 3 cells. |
+
+**Measured** (bot, 300 runs over the three bags, `Bot` values a seal at a tenth of the score line):
+before the moves and seals, at a boss score line of ×2, the bot won 90–99 % of boss tables, mostly
+in two plays of about six, and touched 2–3 of the boss's cells. With moves and seals at ×2 nothing
+changed: scores grow so steeply within a table that the fight was over before the boss had moved
+twice. At ×3 the bot wins 91–98 % of regular boss tables (the King 80 %), a fight lasts 2.5 plays,
+half of them reach the rage, the bot breaks about 1.9 seals and beats a quarter of the bosses by
+their seals. Runs are won 24 % of the time instead of 31 %. Pushing boss tables to the planned
+70–80 % costs far more: at ×4.5 runs drop to 17 %, at ×6 to 14 %, because the loss stacks over
+eight bosses. Bosses can only become the wall of a run if the ordinary tables get easier.
 
 Beating a boss gives a choice of 1 of 3 **boss relics** (`content/relics/`): stronger charms, one
 per boss, the beaten boss's own always among the three. A run holds **one relic at a time** in its
@@ -414,7 +443,8 @@ is bought or let go (`Shop.toggleHold`, kept in `RunState.heldOffers`). The rand
 all the same, so holding changes nothing else on a seeded counter. It lets a player who is a few
 souls short save up for the piece the build needs.
 
-**Her service:** **grind a stone** to dust (remove it from the bag, once per visit).
+**No grinding service:** removing a stone from the bag is the job of the **saw**, a tool sold on
+the counter like the others and used at a table on a stone in the hand.
 
 In the code the old names stay: `Shop`, `RuleItem`, `BookletItem`; enchantments are
 `EnchantItem`, bought with `Shop.enchant(item, stone)`.

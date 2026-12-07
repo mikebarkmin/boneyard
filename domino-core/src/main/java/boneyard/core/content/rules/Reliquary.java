@@ -9,7 +9,7 @@ import boneyard.core.scoring.ScoreContext;
 public final class Reliquary extends HouseRule {
 
   public Reliquary() {
-    super("reliquary", Rarity.UNCOMMON);
+    super("reliquary", Rarity.RARE);
   }
 
   private double step() {

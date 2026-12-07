@@ -1,17 +1,80 @@
 package boneyard.core.content;
 
+import boneyard.core.model.Cell;
+import boneyard.core.model.CellType;
+import boneyard.core.model.Grid;
+import boneyard.core.model.OpenEnd;
+import boneyard.core.model.PlacedStone;
+import boneyard.core.model.Pos;
+import boneyard.core.model.Restriction;
+import boneyard.core.run.TableState;
 import java.io.Serializable;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * The opponent of the third table of every hall. A boss does not play stones: it twists a rule
- * and/or reshapes the grid. Both are shown before the table starts, so a boss is a puzzle, not a
- * surprise. Each boss is one small class in {@code boneyard.core.content.bosses}.
+ * and reshapes the grid. Each boss is one small class in {@code boneyard.core.content.bosses}.
+ *
+ * <p>A boss fight has three parts, the same for every boss:
+ *
+ * <ul>
+ *   <li><b>Moves.</b> After every play the boss changes a few cells, aimed at the open ends where
+ *       the play goes on. Its next move is shown before the play ({@link #threat()}), so a boss is a
+ *       puzzle, not a surprise: a stone laid on a threatened cell takes it away from the boss. A move
+ *       never leaves the hand without a legal stone.
+ *   <li><b>Seals.</b> {@value #SEALS} seal cells lie on the grid. A stone on a seal breaks it, and
+ *       the boss skips its next move. With every seal broken the boss is beaten before the score:
+ *       it moves no more and its rule is lifted for the rest of the table.
+ *   <li><b>Rage.</b> At half the score line, or after the second play, the boss rages: its moves
+ *       change twice as many cells.
+ * </ul>
  */
 public abstract class Boss implements Effect, Serializable {
 
   private static final long serialVersionUID = 1L;
 
+  /** The seals on the grid at the start of a boss table. */
+  public static final int SEALS = 3;
+
+  /** After this play the boss rages, if half the score line has not brought it there before. */
+  public static final int RAGE_PLAY = 2;
+
   private final String id;
+
+  // ---- the fight: reset at every table start. Saves from before the fight existed hold nulls.
+  private ArrayList<Pos> seals;
+  private ArrayList<Pos> threat;
+  private int sealsBroken;
+  private boolean stunned;
+  private boolean enraged;
+  private boolean broken;
+  private Turn lastTurn;
+
+  /**
+   * What the boss did in the last play, for the table to show.
+   *
+   * @param brokenSeals the seals broken by the play
+   * @param beaten whether the play broke the last seal
+   * @param skipped whether the boss skipped its move because a seal broke
+   * @param changed the cells its move changed
+   * @param enraged whether the play brought it to rage
+   */
+  public record Turn(List<Pos> brokenSeals, boolean beaten, boolean skipped, List<Pos> changed, boolean enraged)
+      implements Serializable {
+
+    public static final Turn NONE = new Turn(List.of(), false, false, List.of(), false);
+
+    public boolean isEmpty() {
+      return this.brokenSeals.isEmpty() && !this.beaten && !this.skipped && this.changed.isEmpty() && !this.enraged;
+    }
+  }
 
   protected Boss(String id) {
     this.id = id;
@@ -25,9 +88,267 @@ public abstract class Boss implements Effect, Serializable {
     return "boss." + this.id;
   }
 
-  /** @return the score line factor of this boss's table (bosses are harder than normal tables) */
+  /**
+   * @return the score line factor of this boss's table. Scores grow fast within a table: at x2 the
+   *     bot won most boss tables in two plays, before the boss had made a move worth the name.
+   */
   public double targetFactor() {
-    return 2.0;
+    return 3.0;
+  }
+
+  // ---- what a boss does: override these ----------------------------------------------------
+
+  /** @return the cells a move changes before the rage; 0 for a boss without moves */
+  protected int moveSize() {
+    return 2;
+  }
+
+  /** @return whether a move may change this cell: by default a free, plain, unmarked one */
+  protected boolean canTarget(TableState table, Pos p) {
+    Cell c = table.grid().cell(p);
+    return c.isFree() && c.type() == CellType.NORMAL && c.restriction() == Restriction.NONE && !c.isFogged()
+        && !this.seals().contains(p);
+  }
+
+  /** Changes one cell of a move. */
+  protected void change(TableState table, Pos p) {}
+
+  /**
+   * @param count the cells to change
+   * @return the cells the next move will change: by default the targetable cells closest to play
+   */
+  protected List<Pos> plan(TableState table, int count) {
+    return this.nearPlay(table, p -> this.canTarget(table, p), count);
+  }
+
+  // ---- the fight ---------------------------------------------------------------------------
+
+  /** @return the seals not broken yet */
+  public List<Pos> seals() {
+    return this.seals == null ? List.of() : Collections.unmodifiableList(this.seals);
+  }
+
+  /** @return the cells the boss's next move will change */
+  public List<Pos> threat() {
+    return this.threat == null ? List.of() : Collections.unmodifiableList(this.threat);
+  }
+
+  public int sealsBroken() {
+    return this.sealsBroken;
+  }
+
+  /** @return whether the boss skips its next move */
+  public boolean isStunned() {
+    return this.stunned;
+  }
+
+  public boolean isEnraged() {
+    return this.enraged;
+  }
+
+  /** @return whether every seal is broken: the boss moves no more and its rule is lifted */
+  public boolean isBroken() {
+    return this.broken;
+  }
+
+  /** @return whether the boss moves at all */
+  public boolean moves() {
+    return this.moveSize() > 0;
+  }
+
+  /** @return the cells its next move changes, the rage included */
+  public int nextMoveSize() {
+    return this.moveSize() * (this.enraged ? 2 : 1);
+  }
+
+  public Turn lastTurn() {
+    return this.lastTurn == null ? Turn.NONE : this.lastTurn;
+  }
+
+  /** The table is set up: lays the seals and plans the first move. Called by the table. */
+  public void beginFight(TableState table) {
+    this.seals = new ArrayList<>();
+    this.sealsBroken = 0;
+    this.stunned = false;
+    this.enraged = false;
+    this.broken = false;
+    this.lastTurn = Turn.NONE;
+    this.laySeals(table);
+    this.threat = new ArrayList<>(this.moves() ? this.plan(table, this.nextMoveSize()) : List.of());
+  }
+
+  /**
+   * A play was scored: the stones on seals break them. Called by the table before {@link #endTurn}.
+   *
+   * @return whether this play broke the last seal
+   */
+  public boolean breakSeals(List<PlacedStone> play) {
+    if (this.seals == null || this.broken) {
+      return false;
+    }
+    List<Pos> brokenNow = new ArrayList<>();
+    for (PlacedStone s : play) {
+      for (Pos p : List.of(s.first(), s.second())) {
+        if (this.seals.remove(p)) {
+          brokenNow.add(p);
+        }
+      }
+    }
+    this.sealsBroken += brokenNow.size();
+    boolean beaten = !brokenNow.isEmpty() && this.seals.isEmpty();
+    if (beaten) {
+      this.broken = true;
+      this.threat = new ArrayList<>();
+    } else if (!brokenNow.isEmpty()) {
+      this.stunned = true;
+    }
+    this.lastTurn = new Turn(List.copyOf(brokenNow), beaten, false, List.of(), false);
+    return beaten;
+  }
+
+  /**
+   * The play is over and the hand refilled: the boss rages (at half the score line), then makes
+   * its move (unless stunned) and plans the next one. Called by the table after the effects.
+   */
+  public void endTurn(TableState table) {
+    Turn before = this.lastTurn();
+    if (this.seals == null || this.broken || table.isOver()) {
+      return;
+    }
+    boolean rageNow = !this.enraged && (table.score() * 2 >= table.target() || table.playNumber() > RAGE_PLAY);
+    if (rageNow) {
+      this.enraged = true;
+    }
+    boolean skipped = false;
+    List<Pos> changed = List.of();
+    if (this.stunned) {
+      this.stunned = false;
+      skipped = this.moves();
+    } else {
+      changed = this.apply(table);
+    }
+    this.threat = new ArrayList<>(this.moves() ? this.plan(table, this.nextMoveSize()) : List.of());
+    this.lastTurn = new Turn(before.brokenSeals(), before.beaten(), skipped, changed, rageNow);
+  }
+
+  /** A pass scores nothing, so it breaks no seal; the boss moves all the same. */
+  public void clearTurn() {
+    this.lastTurn = Turn.NONE;
+  }
+
+  /**
+   * Makes the planned move on the cells that are still free. If it would leave no stone of the
+   * hand a place, it is taken back whole: a boss never blocks the table.
+   */
+  private List<Pos> apply(TableState table) {
+    if (this.threat == null || this.threat.isEmpty()) {
+      return List.of();
+    }
+    Grid grid = table.grid();
+    boolean blockedBefore = table.isBlocked();
+    Map<Pos, Object[]> saved = new HashMap<>();
+    List<Pos> changed = new ArrayList<>();
+    for (Pos p : this.threat) {
+      Cell c = grid.cell(p);
+      if (!c.isFree() || this.seals().contains(p)) {
+        continue;
+      }
+      saved.put(p, new Object[] {c.type(), c.restriction(), c.isFogged()});
+      this.change(table, p);
+      changed.add(p);
+    }
+    if (!blockedBefore && !table.hand().isEmpty() && table.isBlocked()) {
+      saved.forEach((p, old) -> {
+        Cell c = grid.cell(p);
+        c.setType((CellType) old[0]);
+        c.setRestriction((Restriction) old[1]);
+        c.setFogged((boolean) old[2]);
+      });
+      return List.of();
+    }
+    return changed;
+  }
+
+  /** Three seals on plain free cells, at least three steps apart where the grid allows. */
+  private void laySeals(TableState table) {
+    Grid grid = table.grid();
+    List<Pos> free = new ArrayList<>();
+    for (Pos p : grid.positions()) {
+      Cell c = grid.cell(p);
+      if (c.isFree() && c.type() == CellType.NORMAL && c.restriction() == Restriction.NONE && !c.isFogged()) {
+        free.add(p);
+      }
+    }
+    Collections.shuffle(free, table.random());
+    for (int gap = 3; gap >= 0 && this.seals.size() < SEALS; gap--) {
+      final int minGap = gap;
+      for (Pos p : free) {
+        if (this.seals.size() < SEALS && !this.seals.contains(p)
+            && this.seals.stream().allMatch(s -> distance(s, p) >= minGap)) {
+          this.seals.add(p);
+        }
+      }
+    }
+  }
+
+  // ---- helpers for the moves ---------------------------------------------------------------
+
+  /**
+   * @return up to {@code count} cells that pass the filter, closest to the play first: steps over
+   *     free cells from the open ends (from the middle of an empty grid), ties broken by the table's
+   *     luck. Cells the play cannot reach come last.
+   */
+  protected List<Pos> nearPlay(TableState table, java.util.function.Predicate<Pos> filter, int count) {
+    Map<Pos, Integer> distance = this.distances(table);
+    List<Pos> candidates = new ArrayList<>();
+    for (Pos p : table.grid().positions()) {
+      if (filter.test(p)) {
+        candidates.add(p);
+      }
+    }
+    Collections.shuffle(candidates, table.random());
+    candidates.sort(Comparator.comparingInt(p -> distance.getOrDefault(p, Integer.MAX_VALUE)));
+    return new ArrayList<>(candidates.subList(0, Math.min(count, candidates.size())));
+  }
+
+  /** @return the steps from the play to every free cell it can reach (1: next to an open end) */
+  protected Map<Pos, Integer> distances(TableState table) {
+    Grid grid = table.grid();
+    Map<Pos, Integer> distance = new HashMap<>();
+    Deque<Pos> queue = new ArrayDeque<>();
+    if (grid.isEmpty()) {
+      double cx = (grid.width() - 1) / 2.0;
+      double cy = (grid.height() - 1) / 2.0;
+      for (Pos p : grid.positions()) {
+        if (Math.abs(p.x() - cx) <= 1 && Math.abs(p.y() - cy) <= 1 && grid.isFree(p)) {
+          distance.put(p, 1);
+          queue.add(p);
+        }
+      }
+    } else {
+      for (OpenEnd end : grid.ends()) {
+        for (Pos n : end.pos().neighbours()) {
+          if (grid.isFree(n) && !distance.containsKey(n)) {
+            distance.put(n, 1);
+            queue.add(n);
+          }
+        }
+      }
+    }
+    while (!queue.isEmpty()) {
+      Pos p = queue.poll();
+      for (Pos n : p.neighbours()) {
+        if (grid.isFree(n) && !distance.containsKey(n)) {
+          distance.put(n, distance.get(p) + 1);
+          queue.add(n);
+        }
+      }
+    }
+    return distance;
+  }
+
+  protected static int distance(Pos a, Pos b) {
+    return Math.abs(a.x() - b.x()) + Math.abs(a.y() - b.y());
   }
 
   @Override

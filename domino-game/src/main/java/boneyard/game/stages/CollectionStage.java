@@ -105,8 +105,14 @@ public class CollectionStage extends BaseStage {
           HouseRule r = all.get(i);
           boolean seen = p.seenRules.contains(r.id());
           found += seen ? 1 : 0;
-          this.entry(i, "rule:" + r.id(), seen, Assets.rule(r.id()), Names.rule(r),
+          IconSlot slot = this.entry(i, "rule:" + r.id(), seen, Assets.rule(r.id()), Names.rule(r),
               I18n.t("rarity." + r.rarity().name()) + "\n" + Names.ruleDesc(r));
+          if (seen) {
+            slot.setRarity(r.rarity());
+            slot.setInfo(Names.rule(r), I18n.t("rarity." + r.rarity().name()) + "\n" + Names.ruleDesc(r)
+                + (Session.profile.isLocked("rule:" + r.id()) ? "\n\n" + Names.lockReason("rule:" + r.id()) : ""),
+                boneyard.game.ui.RarityLook.color(r.rarity()));
+          }
         }
         this.counted(found, all.size());
       }
@@ -118,8 +124,9 @@ public class CollectionStage extends BaseStage {
           boolean seen = p.seenRelics.contains(r.id());
           found += seen ? 1 : 0;
           String boss = I18n.t("boss." + Relics.bossOf(r.id()) + ".name");
-          this.entry(i, null, seen, Assets.rule(r.id()), Names.rule(r),
+          IconSlot slot = this.entry(i, null, seen, Assets.rule(r.id()), Names.rule(r),
               I18n.t("collection.relic.of", boss) + "\n" + Names.ruleDesc(r));
+          slot.setRarity(seen ? r.rarity() : null);
         }
         this.counted(found, all.size());
       }
@@ -270,10 +277,12 @@ public class CollectionStage extends BaseStage {
       this.text(new Label(crypt, cols[3], y, Style.TEXT, r.won() ? Style.SOULS : Style.BONE, TextAlign.LEFT, 0));
       this.text(new Label(Style.number(r.best()), cols[4], y, Style.TEXT, Style.BRASS, TextAlign.LEFT, 0));
       this.text(new Label(seed, cols[5], y, Style.TEXT, Style.MUTED, TextAlign.LEFT, 0));
-      this.sprite(new UiButton(I18n.t("seed.copy.short"), 270, y, 52, 18, "button_blue", () -> {
+      UiButton copy = new UiButton(I18n.t("seed.copy.short"), 0, y, 52, 18, "button_blue", () -> {
         Clipboard.copy(seed);
         Sfx.play(this, Sfx.PICK, 60);
-      }));
+      });
+      copy.setPosition(296 - copy.getWidth() / 2, y);   // grows to the left, inside the panel's frame
+      this.sprite(copy);
     }
     this.text(new Label(I18n.t("history.legend"), -290, -138, Style.TEXT, Style.MUTED, TextAlign.LEFT, 0));
     if (pages > 1) {

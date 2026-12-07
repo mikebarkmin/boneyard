@@ -10,7 +10,7 @@ import boneyard.core.scoring.ScoreContext;
 public final class MatadorCode extends HouseRule {
 
   public MatadorCode() {
-    super("matador_code", Rarity.UNCOMMON);
+    super("matador_code", Rarity.RARE);
   }
 
   private int mult() {

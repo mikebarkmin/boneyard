@@ -16,6 +16,16 @@ Sounds (the game addresses them in Sfx.java):
   fire                soul fire catches
   crossed             the score line is crossed
   crumble             a rotten stone crumbles to dust
+
+Foley, our own too, each in VARIANTS takes a little apart in pitch and grain, so a sound that is
+heard a hundred times a run never repeats exactly (Sfx.java picks one at random):
+  clack_0 ..          a stone laid on the board: bone on stone
+  place_0 ..          a stone set down elsewhere, a little deeper and softer
+  pick_0 ..           a stone picked up or turned: a light tap with a short scrape
+  click_0 ..          a button pressed: a soft stone tap
+  hover_0 ..          the pointer finds a button: a faint high tick
+  deny_0 ..           not allowed: a dull double thud
+  knock_0 ..          a heavy knock on stone
 """
 import os
 import subprocess
@@ -179,6 +189,105 @@ def save(name, y, peak=0.85):
     os.remove(tmp)
 
 
+# ---- foley ---------------------------------------------------------------------------------------
+
+FOLEY_RNG = np.random.default_rng(23)   # its own stream, so the sounds above stay as they were
+VARIANTS = 4
+PITCHES = (1.0, 0.94, 1.06, 0.89)        # one per variant
+
+
+def band(noise, low, high):
+    """Noise kept between low and high Hz (soft edges)."""
+    spec = np.fft.rfft(noise)
+    freqs = np.fft.rfftfreq(len(noise), 1 / RATE)
+    spec *= 1 / (1 + (low / (freqs + 1)) ** 4) / (1 + (freqs / high) ** 4)
+    y = np.fft.irfft(spec, len(noise))
+    return y / (np.max(np.abs(y)) + 1e-9)
+
+
+def modes(t, parts):
+    """Damped resonances: (frequency, decay in s, gain) each; what makes a hard thing ring."""
+    y = np.zeros_like(t)
+    for f, decay, gain in parts:
+        y += gain * np.sin(2 * np.pi * f * t + FOLEY_RNG.random() * 6.28) * env(t, 0.0003, decay)
+    return y
+
+
+def clack(p):
+    """Bone on stone: a sharp crack, two short rings of the bone, the thump of the slab below."""
+    t = t_of(0.35)
+    crack = band(FOLEY_RNG.standard_normal(len(t)), 1500, 9000) * env(t, 0.0002, 0.004)
+    ring = modes(t, [(1750 * p, 0.022, 0.5), (2960 * p, 0.012, 0.35), (4400 * p, 0.006, 0.2)])
+    body = np.sin(2 * np.pi * 170 * p * t * (1 + 0.6 * np.exp(-t / 0.01))) * env(t, 0.001, 0.035)
+    return reverb(crack * 0.9 + ring + body * 0.8, 0.5, 0.14)
+
+
+def place(p):
+    """A stone set down off the board: deeper and softer than the clack."""
+    t = t_of(0.35)
+    crack = band(FOLEY_RNG.standard_normal(len(t)), 800, 5000) * env(t, 0.0004, 0.005)
+    ring = modes(t, [(1180 * p, 0.03, 0.45), (2050 * p, 0.015, 0.25)])
+    body = np.sin(2 * np.pi * 120 * p * t * (1 + 0.5 * np.exp(-t / 0.012))) * env(t, 0.001, 0.05)
+    return reverb(crack * 0.6 + ring + body, 0.5, 0.14)
+
+
+def pick(p):
+    """A light tap and a short scrape: a stone lifted off the felt."""
+    t = t_of(0.2)
+    tap = modes(t, [(2400 * p, 0.012, 0.5), (3900 * p, 0.006, 0.25)])
+    tap += band(FOLEY_RNG.standard_normal(len(t)), 2000, 8000) * env(t, 0.0002, 0.003) * 0.5
+    scrape = band(FOLEY_RNG.standard_normal(len(t)), 1500 * p, 6000 * p)
+    scrape *= np.clip((t - 0.008) / 0.01, 0, 1) * np.exp(-np.clip(t - 0.008, 0, None) / 0.03) * 0.22
+    return reverb(tap + scrape, 0.4, 0.12)
+
+
+def click(p):
+    """A button: a soft, rounded stone tap, nothing that tires the ear."""
+    t = t_of(0.15)
+    y = modes(t, [(900 * p, 0.018, 0.6), (1650 * p, 0.008, 0.25)])
+    y += np.sin(2 * np.pi * 260 * p * t) * env(t, 0.001, 0.02) * 0.6
+    y += band(FOLEY_RNG.standard_normal(len(t)), 1500, 6000) * env(t, 0.0003, 0.002) * 0.3
+    return reverb(y, 0.35, 0.1)
+
+
+def hover(p):
+    """The pointer finds a button: a faint, short high tick."""
+    t = t_of(0.06)
+    y = modes(t, [(3100 * p, 0.006, 0.6), (5200 * p, 0.003, 0.2)])
+    return y * np.clip(t / 0.001, 0, 1)
+
+
+def deny(p):
+    """Not allowed: two dull thuds, the second lower, with a little grit."""
+    t = t_of(0.4)
+    y = np.zeros_like(t)
+    for at, f in ((0.0, 140), (0.085, 105)):
+        tt = np.clip(t - at, 0, None)
+        on = (t >= at).astype(float)
+        y += on * np.sin(2 * np.pi * f * p * tt * (1 + 0.4 * np.exp(-tt / 0.01))) * env(tt, 0.001, 0.05)
+        y += on * band(FOLEY_RNG.standard_normal(len(t)), 300, 1800) * env(tt, 0.0005, 0.012) * 0.35
+    return reverb(y, 0.4, 0.12)
+
+
+def knock(p):
+    """A heavy knock on a stone slab: a low thump, a hollow ring, the room answering."""
+    t = t_of(0.7)
+    thump = np.sin(2 * np.pi * 85 * p * t * (1 + 1.2 * np.exp(-t / 0.015))) * env(t, 0.001, 0.09)
+    ring = modes(t, [(420 * p, 0.08, 0.35), (760 * p, 0.04, 0.2), (1310 * p, 0.02, 0.12)])
+    grit = band(FOLEY_RNG.standard_normal(len(t)), 400, 4000) * env(t, 0.0004, 0.008) * 0.5
+    return reverb(thump + ring + grit, 0.9, 0.22)
+
+
+FOLEY = {"clack": (clack, 0.8), "place": (place, 0.75), "pick": (pick, 0.6), "click": (click, 0.6),
+         "hover": (hover, 0.35), "deny": (deny, 0.75), "knock": (knock, 0.85)}
+
+
+def build_foley():
+    for name, (make, peak) in FOLEY.items():
+        for i in range(VARIANTS):
+            save(f"{name}_{i}", make(PITCHES[i]), peak * (1 - 0.04 * i))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for i in range(14):
@@ -201,6 +310,7 @@ def main():
     arp[: int(RATE * 0.8)] += 0.8 * boom(0.8)
     save("crossed", reverb(arp, 1.8, 0.35), 0.95)
     save("crumble", crumble(), 0.8)
+    build_foley()
     print("wrote", len(os.listdir(OUT)), "sounds to", os.path.normpath(OUT))
 
 

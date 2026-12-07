@@ -23,18 +23,25 @@ public class UiButton extends Sprite {
   private String tipBody;
   /** The soul icon after a price, or null for a button without one. */
   private Sprite soul;
+  /** The width asked for; the button grows past it when its label needs the room. */
+  private final double minWidth;
+  /** Room between the label and the button's edges, left and right together. */
+  private static final double PADDING = 16;
 
   /**
-   * @param variant "button" (crimson), "button_green" or "button_blue"
+   * @param variant "button" (crimson), "button_green" or "button_blue"; each has a hover and a
+   *     pressed costume
    */
   public UiButton(String text, double x, double y, double width, double height, String variant, Runnable action) {
     this.variant = variant;
     this.action = action;
     this.addCostume("normal", Assets.ui(variant));
     this.addCostume("hover", Assets.ui(variant + "_hover"));
+    this.addCostume("pressed", Assets.ui(variant + "_pressed"));
     this.addCostume("disabled", Assets.ui("button_disabled"));
     this.setNineSlice(4, 4, 5, 4);
-    this.setWidth(width);
+    this.minWidth = width;
+    this.fit(text);
     this.setHeight(height);
     this.label = new Label(text, x, y + 1, Style.TEXT, Style.BONE);
     this.setPosition(x, y);
@@ -51,7 +58,13 @@ public class UiButton extends Sprite {
     return this;
   }
 
+  /** Never narrower than the label: a long translation widens the button instead of overflowing. */
+  private void fit(String text) {
+    this.setWidth(Math.max(this.minWidth, Math.ceil(TextWrap.width(text) + PADDING)));
+  }
+
   public void setText(String text) {
+    this.fit(text);
     this.label.showText(text);
     if (this.soul != null) {
       this.soul.hide();
@@ -62,6 +75,7 @@ public class UiButton extends Sprite {
   /** Shows a price: the text, the number of souls and the soul icon, centred together. */
   public UiButton setPrice(String text, int souls) {
     String shown = text + "  " + souls;
+    this.setWidth(Math.max(this.minWidth, Math.ceil(TextWrap.width(shown) + 13 + PADDING)));
     this.label.showText(shown);
     if (this.soul == null) {
       this.soul = new Sprite();
@@ -156,10 +170,15 @@ public class UiButton extends Sprite {
   public void run() {
     boolean over = this.isVisible() && this.isTouchingMousePointer();
     if (over && !this.hovered && this.enabled) {
-      Sfx.play(this.getStage(), Sfx.HOVER, 25);
+      Sfx.play(this.getStage(), Sfx.HOVER, 14);
     }
     this.hovered = over;
-    this.switchCostume(!this.enabled ? "disabled" : over ? "hover" : "normal");
+    // held down, the tablet sinks onto its lip and its label goes down with it
+    boolean pressed = over && this.enabled && this.isMouseDown();
+    this.switchCostume(!this.enabled ? "disabled" : pressed ? "pressed" : over ? "hover" : "normal");
+    if (this.soul == null || !this.soul.isVisible()) {
+      this.label.setPosition(this.getX(), this.getY() + (pressed ? -1 : 1));
+    }
     this.label.setTextColor(this.enabled ? Style.BONE : Style.MUTED);
     if (over && this.tooltip != null) {
       this.tooltip.request(this.tipTitle, this.tipBody);

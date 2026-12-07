@@ -33,7 +33,6 @@ public final class Shop implements Serializable {
 
   private static final long serialVersionUID = 1L;
 
-  public static final int REMOVE_PRICE = 3;
   public static final int FIRST_REROLL_PRICE = 2;
 
   /** What the bone artist can work into a stone, and what it costs before discounts. */
@@ -58,7 +57,6 @@ public final class Shop implements Serializable {
   private final List<ShopItem> spots = new ArrayList<>();
   private int rerolls;
   private int rerollPrice = FIRST_REROLL_PRICE;
-  private boolean removedStone;
 
   Shop(RunState run, Random random) {
     this.run = run;
@@ -304,21 +302,6 @@ public final class Shop implements Serializable {
     this.rerolls++;
     this.rerollPrice += this.rerolls;
     this.fill();
-    return true;
-  }
-
-  /** @return whether a stone can still be removed in this shop visit */
-  public boolean canRemoveStone() {
-    return !this.removedStone && this.run.souls() >= REMOVE_PRICE && this.run.bag().size() > 10;
-  }
-
-  /** Removes a stone from the bag for good (once per shop visit). */
-  public boolean removeStone(Stone stone) {
-    if (!this.canRemoveStone() || !this.run.spend(REMOVE_PRICE)) {
-      return false;
-    }
-    this.run.removeStone(stone);
-    this.removedStone = true;
     return true;
   }
 

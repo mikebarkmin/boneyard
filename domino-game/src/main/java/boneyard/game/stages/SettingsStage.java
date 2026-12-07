@@ -5,6 +5,7 @@ import boneyard.game.Session;
 import boneyard.game.Settings;
 import boneyard.game.Style;
 import boneyard.game.ui.Label;
+import boneyard.game.ui.Overlay;
 import boneyard.game.ui.Panel;
 import boneyard.game.ui.UiButton;
 import java.util.function.Function;
@@ -19,6 +20,8 @@ import org.openpatch.scratch.Window;
  * once. Each row is a label and a button that cycles through the values.
  */
 public class SettingsStage extends BaseStage {
+
+  private static final String[] CREDITS = {"code", "art", "icons", "font", "sound", "music"};
 
   private final Supplier<? extends Stage> back;
   private double rowY = 108;
@@ -54,7 +57,8 @@ public class SettingsStage extends BaseStage {
       Window.getInstance().setFullScreen(st.fullScreen);
     });
     this.add(new Label(I18n.t("settings.note"), 0, -121, Style.TEXT, Style.MUTED));
-    this.add(new UiButton(I18n.t("button.back"), 0, -144, 120, 24, "button_green", this::leave));
+    this.add(new UiButton(I18n.t("button.back"), -66, -144, 120, 24, "button_green", this::leave));
+    this.add(new UiButton(I18n.t("credits.title"), 66, -144, 120, 24, "button_blue", this::openCredits));
     s.save();
   }
 
@@ -75,6 +79,19 @@ public class SettingsStage extends BaseStage {
     this.rowY -= 24;
   }
 
+  /** Who made what: a heading on the left, the names on the right. */
+  private void openCredits() {
+    Overlay dialog = this.openOverlay(460, 236);
+    dialog.title(I18n.t("credits.title"), 90, Style.BRASS_LIGHT);
+    double y = 56;
+    for (String key : CREDITS) {
+      dialog.add(new Label(I18n.t("credits." + key), -80, y, Style.TEXT, Style.BRASS_LIGHT, TextAlign.RIGHT, 0));
+      dialog.add(new Label(I18n.t("credits." + key + ".by"), -68, y, Style.TEXT, Style.BONE, TextAlign.LEFT, 0));
+      y -= 22;
+    }
+    dialog.button(I18n.t("button.back"), 0, -90, 120, this::closeOverlay);
+  }
+
   private void leave() {
     Session.settings.save();
     this.go(this.back);
@@ -82,7 +99,9 @@ public class SettingsStage extends BaseStage {
 
   @Override
   public void whenKeyPressed(KeyCode key) {
-    if (key == KeyCode.ESCAPE) {
+    if (key == KeyCode.ESCAPE && this.isOverlayOpen()) {
+      this.closeOverlay();
+    } else if (key == KeyCode.ESCAPE) {
       this.leave();
     }
   }

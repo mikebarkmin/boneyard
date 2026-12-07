@@ -8,7 +8,7 @@ import boneyard.core.scoring.ScoreContext;
 public final class GraveChoir extends HouseRule {
 
   public GraveChoir() {
-    super("grave_choir", Rarity.UNCOMMON);
+    super("grave_choir", Rarity.RARE);
   }
 
   private double factor() {

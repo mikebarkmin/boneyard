@@ -9,7 +9,7 @@
   <version>0.1.0-SNAPSHOT</version>
   <packaging>pom</packaging>
   <name>Boneyard (parent)</name>
-  <description>A domino roguelike built with Scratch for Java.</description>
+  <description>A domino roguelite built with Scratch for Java.</description>
 
   <modules>
     <module>domino-core</module>

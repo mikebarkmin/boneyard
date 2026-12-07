@@ -32,6 +32,7 @@ import boneyard.game.ui.Input;
 import boneyard.game.ui.Label;
 import boneyard.game.ui.Overlay;
 import boneyard.game.ui.Panel;
+import boneyard.game.ui.RarityLook;
 import boneyard.game.ui.SoulCount;
 import boneyard.game.ui.UiButton;
 import boneyard.game.view.BoardStyle;
@@ -96,6 +97,8 @@ public class TableStage extends BaseStage {
   private final Label knocksLabel;
   private final SoulCount soulsLabel;
   private final Label bossTwist;
+  /** A boss's seals beside its portrait: lit while unbroken. */
+  private final List<Sprite> sealPips = new ArrayList<>();
   // middle
   private final Label status;
   private static final double CHIP_W = 54;
@@ -140,13 +143,16 @@ public class TableStage extends BaseStage {
     Boss boss = table.boss();
     BoardStyle style = BoardStyle.of(boss);
     Music.playPlot(boss);
+    if (boss != null && boss.isEnraged() && !boss.isBroken() && !table.isOver()) {
+      Music.playRage(boss);
+    }
     this.style = style;
     this.background.setStyle(style);
     TableModifier modifier = table.offer().modifier();
     this.tableName = boss != null ? Names.boss(boss)
         : modifier == TableModifier.PLAIN ? I18n.t("table.kind." + table.offer().kind().name())
             : Names.modifier(modifier);
-    this.tableDesc = boss != null ? Names.bossDesc(boss)
+    this.tableDesc = boss != null ? Names.bossDesc(boss) + "\n\n" + I18n.t("boss.fight")
         : modifier == TableModifier.PLAIN ? I18n.t("table.plain") : Names.modifierDesc(modifier);
 
     // ---- left column: where we are and the numbers ------------------------------------------
@@ -164,6 +170,14 @@ public class TableStage extends BaseStage {
       IconSlot portrait = new IconSlot(this.tooltip, lx, BOSS_PORTRAIT_Y);
       portrait.setIcon(Assets.boss(boss.id()));
       this.add(portrait);
+      for (int i = 0; i < Boss.SEALS; i++) {
+        Sprite pip = new Sprite();
+        pip.addCostume("seal", Assets.ui("seal"));
+        pip.setPosition(lx + 46, BOSS_PORTRAIT_Y + 16 - i * 16);
+        pip.disableHitbox();
+        this.sealPips.add(pip);
+        this.add(pip);
+      }
     } else {
       Sprite stone = new Sprite();
       stone.addCostume("s", Assets.stone(theme, 5, 6));
@@ -172,7 +186,8 @@ public class TableStage extends BaseStage {
       stone.disableHitbox();
       this.add(stone);
     }
-    this.bossTwist = new Label("", lx, 17, Style.TEXT, Style.BAD, TextAlign.CENTER, COLUMN_W - 20);
+    // one line, as wide as the panel allows: "Gleich: 12 stürzen" must not wrap onto the score line
+    this.bossTwist = new Label("", lx, 17, Style.TEXT, Style.BAD, TextAlign.CENTER, COLUMN_W - 8);
     this.add(this.bossTwist);
     // each label 20 px above its number (6 px clear under the label), the pairs 8 px apart
     this.add(new Label(I18n.t("table.target"), lx, 4, Style.TEXT, Style.MUTED));
@@ -265,7 +280,9 @@ public class TableStage extends BaseStage {
     this.refreshRules();
     this.refreshNumbers();
     this.updatePreview();
-    this.setStatus(I18n.t(table.grid().isEmpty() ? "hint.first" : "hint.select"));
+    this.setStatus(I18n.t(boss != null && table.playNumber() == 1 ? "boss.hint"
+        : table.grid().isEmpty() ? "hint.first" : "hint.select"));
+    this.refreshBoss();
     // the relic carried from a beaten boss lingers at the edges of the screen
     this.fx.relicAura(BoardStyle.ofRelic(run.relic()));
     if (boss != null && !table.isOver() && table.playNumber() == 1 && table.pending().isEmpty()) {
@@ -755,6 +772,7 @@ public class TableStage extends BaseStage {
     this.hand.sync(this.table.hand());
     this.refreshNumbers();
     this.showCalc(0, 0);
+    String bossNews = this.bossFeedback();
     if (this.table.isOver()) {
       this.finished = true;
       this.finish();
@@ -763,8 +781,97 @@ public class TableStage extends BaseStage {
     if (this.table.isBlocked()) {
       this.setStatus(I18n.t(this.table.canKnock() ? "hint.blocked" : "hint.mustpass"));
     } else {
-      this.setStatus(I18n.t("hint.select"));
+      this.setStatus(bossNews != null ? bossNews : I18n.t("hint.select"));
     }
+  }
+
+  // ---- the boss fight --------------------------------------------------------------------
+
+  /**
+   * Shows what the boss did in the last play: broken seals burst, changed cells pulse, the rage
+   * shakes the screen and speeds up the music.
+   *
+   * @return the news for the status line, or null
+   */
+  private String bossFeedback() {
+    Boss boss = this.table.boss();
+    this.refreshBoss();
+    if (boss == null) {
+      return null;
+    }
+    Boss.Turn turn = boss.lastTurn();
+    String name = Names.boss(boss);
+    String news = null;
+    if (!turn.changed().isEmpty()) {
+      for (Pos p : turn.changed()) {
+        this.grid.cellAt(p).pulse();
+        this.fx.sparks(this.grid.cellX(p.x()), this.grid.cellY(p.y()), Style.BAD, 6);
+      }
+      Sfx.play(this, moveSound(boss), 80);
+      news = I18n.t("boss." + boss.id() + ".moved", turn.changed().size());
+    }
+    if (turn.skipped()) {
+      news = I18n.t("boss.skipped", name);
+    }
+    for (Pos p : turn.brokenSeals()) {
+      this.fx.sparks(this.grid.cellX(p.x()), this.grid.cellY(p.y()), Style.BRASS_LIGHT, 24);
+    }
+    if (!turn.brokenSeals().isEmpty() && !turn.beaten()) {
+      Sfx.play(this, Sfx.GLASS, 100);
+      news = I18n.t("boss.seal.broken", name, boss.sealsBroken(), Boss.SEALS);
+    }
+    if (turn.enraged()) {
+      this.fx.shake(8);
+      this.fx.flash(0.3);
+      Sfx.play(this, Sfx.CRUMBLE, 100);
+      Music.playRage(boss);
+      news = I18n.t("boss.rage", name);
+    }
+    if (turn.beaten()) {
+      this.fx.shake(10);
+      this.fx.flash(0.5);
+      Sfx.play(this, Sfx.BELL, 100);
+      Music.playPlot(boss);
+      news = I18n.t("boss.beaten", name);
+    }
+    boss.clearTurn();
+    return news;
+  }
+
+  private static String moveSound(Boss boss) {
+    return switch (boss.id()) {
+      case "mason", "collapse", "mirror" -> Sfx.WALL;
+      case "frost" -> Sfx.GLASS;
+      case "accountant", "gambler" -> Sfx.COIN;
+      case "hoarder" -> Sfx.CRUMBLE;
+      case "king" -> Sfx.SHUFFLE;
+      default -> Sfx.PAGE;
+    };
+  }
+
+  /** The seal pips beside the portrait and the line under it: the boss's next move. */
+  private void refreshBoss() {
+    Boss boss = this.table.boss();
+    if (boss == null) {
+      return;
+    }
+    for (int i = 0; i < this.sealPips.size(); i++) {
+      this.sealPips.get(i).setTransparency(i < Boss.SEALS - boss.sealsBroken() ? 0 : 80);
+    }
+    String line;
+    if (boss.isBroken()) {
+      line = I18n.t("boss.status.beaten");
+    } else if (boss instanceof BoneyardKing king) {
+      line = I18n.t("boss.king.next", Names.pattern(king.twist()));
+    } else if (boss.isStunned()) {
+      line = I18n.t("boss.status.stunned");
+    } else if (!boss.moves()) {
+      line = "";
+    } else {
+      line = I18n.t("boss." + boss.id() + ".next", boss.threat().size());
+    }
+    this.bossTwist.setTextColor(boss.isBroken() ? Style.GOOD : Style.BAD);
+    this.bossTwist.showText(this.table.isOver() ? "" : line);
   }
 
   private void knock() {
@@ -1030,6 +1137,7 @@ public class TableStage extends BaseStage {
     HouseRule relic = this.run.relic();
     this.relicSlot.setIcon(relic == null ? null : Assets.rule(relic.id()));
     this.relicSlot.setTier(relic == null ? 0 : relic.tier());
+    this.relicSlot.setRarity(relic == null ? null : relic.rarity());
     this.relicSlot.setInfo(relic == null ? I18n.t("relic.slot") : I18n.t("relic.kind") + ": " + Names.rule(relic),
         relic == null ? I18n.t("relic.slot.tip") : Names.ruleDesc(relic));
     this.relicSlot.setTransparency(relic == null ? 60 : 0);
@@ -1039,10 +1147,13 @@ public class TableStage extends BaseStage {
       if (i < rules.size()) {
         HouseRule r = rules.get(i);
         slot.setIcon(Assets.rule(r.id()));
+        slot.setRarity(r.rarity());
         slot.setTier(r.tier());
-        slot.setInfo(Names.rule(r), Names.ruleDesc(r));
+        slot.setInfo(Names.rule(r), I18n.t("rarity." + r.rarity().name()) + "\n" + Names.ruleDesc(r),
+            RarityLook.color(r.rarity()));
       } else {
         slot.setIcon(null);
+        slot.setRarity(null);
         slot.setTier(0);
         slot.setInfo(null, null);
       }
@@ -1160,9 +1271,6 @@ public class TableStage extends BaseStage {
         : I18n.t("button.knock.n", this.hand.marked().size()));
     this.undoButton.setEnabled(!busy && !this.table.pending().isEmpty());
     this.sortButton.setEnabled(!busy);
-    if (this.table.boss() instanceof BoneyardKing king && !this.table.isOver()) {
-      this.bossTwist.showText(I18n.t("boss.king.next", Names.pattern(king.twist())));
-    }
     if (busy) {
       return;
     }
@@ -1191,6 +1299,14 @@ public class TableStage extends BaseStage {
             : cell.type() == boneyard.core.model.CellType.WALL && I18n.has(this.style.wallKey())
                 ? I18n.t(this.style.wallKey()) : Names.cell(cell.type());
         this.tooltip.request(title, body);
+      }
+      Boss boss = this.table.boss();
+      if (boss != null && !boss.isBroken() && cell.isFree()) {
+        if (boss.seals().contains(pos)) {
+          this.tooltip.request(I18n.t("boss.seal.name"), I18n.t("boss.seal.desc"));
+        } else if (boss.threat().contains(pos) && !boss.isStunned()) {
+          this.tooltip.request(Names.boss(boss), I18n.t("boss." + boss.id() + ".move"));
+        }
       }
     }
   }

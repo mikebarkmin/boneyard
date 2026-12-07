@@ -103,8 +103,10 @@ to the palette from `art/pixel/src/bg/`; the tiles, walls and frames are drawn b
 
 | File                          | Size     | Notes |
 |-------------------------------|----------|-------|
-| `panel`, `panel_dark`, `card`, `card_hover` | 16 × 16 | nine-slice: the 4 px border is kept, the middle stretches |
-| `button`, `button_green`, `button_blue` (+ `_hover`), `button_disabled` | 16 × 16 | nine-slice, 4 px border (5 px at the bottom) |
+| `panel`                    | 20 × 20   | the big brass-rimmed panel with riveted corner plates; nine-slice, 6 px border |
+| `panel_dark`, `card`, `card_hover` | 16 × 16 | nine-slice: the 4 px border is kept, the middle stretches |
+| `button`, `button_green`, `button_blue` (+ `_hover`, `_pressed`), `button_disabled` | 16 × 16 | carved tablets with a lip below and a brass stud in each corner; nine-slice, 4 px border (5 px at the bottom). `_pressed` has sunk onto its lip |
+| `shade`                    | 12 × 12   | a see-through ink strip behind text on a busy scene, alpha in hard steps; nine-slice, 4 px border |
 | `chip_points`, `chip_mult`, `chip_souls`, `chip_score` | 12 × 12 | nine-slice, 4 px border |
 | `soul`                        | 10 × 12  | the currency; drawn after every amount of souls |
 | `slot`, `select`              | 36 × 36  | empty icon slot, hover frame |

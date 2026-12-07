@@ -5,10 +5,12 @@ import boneyard.core.model.CellType;
 import boneyard.core.model.Grid;
 import boneyard.core.model.Pos;
 import boneyard.core.run.TableState;
-import java.util.ArrayList;
 import java.util.List;
 
-/** The Frost: three curse cells, and after every play the frost spreads to one more cell. */
+/**
+ * The Frost: two curse cells, and after every play the frost creeps one cell on, toward the play:
+ * a free cell next to a curse cell, the one closest to an open end.
+ */
 public final class Frost extends Boss {
 
   public Frost() {
@@ -21,20 +23,19 @@ public final class Frost extends Boss {
   }
 
   @Override
-  public void afterPlay(TableState table) {
+  protected int moveSize() {
+    return 1;
+  }
+
+  @Override
+  protected List<Pos> plan(TableState table, int count) {
     Grid grid = table.grid();
-    List<Pos> candidates = new ArrayList<>();
-    for (Pos p : grid.positions()) {
-      if (grid.cell(p).type() == CellType.CURSE) {
-        for (Pos n : p.neighbours()) {
-          if (grid.isFree(n) && grid.cell(n).type() == CellType.NORMAL && !candidates.contains(n)) {
-            candidates.add(n);
-          }
-        }
-      }
-    }
-    if (!candidates.isEmpty()) {
-      grid.cell(candidates.get(table.random().nextInt(candidates.size()))).setType(CellType.CURSE);
-    }
+    return this.nearPlay(table, p -> this.canTarget(table, p)
+        && p.neighbours().stream().anyMatch(n -> grid.inBounds(n) && grid.cell(n).type() == CellType.CURSE), count);
+  }
+
+  @Override
+  protected void change(TableState table, Pos p) {
+    table.grid().cell(p).setType(CellType.CURSE);
   }
 }

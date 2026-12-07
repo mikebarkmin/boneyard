@@ -11,7 +11,8 @@ import java.util.Random;
 
 /**
  * The final boss: fog hides half of the grid (with good and bad cells underneath), and every
- * play one pattern family is switched off. The next one is announced after each play.
+ * play one pattern family is switched off. The next one is announced after each play. After
+ * every play the fog grows back over three cells in front of the play.
  */
 public final class BoneyardKing extends Boss {
 
@@ -21,11 +22,6 @@ public final class BoneyardKing extends Boss {
 
   public BoneyardKing() {
     super("king");
-  }
-
-  @Override
-  public double targetFactor() {
-    return 2.0;
   }
 
   @Override
@@ -55,6 +51,20 @@ public final class BoneyardKing extends Boss {
   @Override
   public void afterPlay(TableState table) {
     this.twist = TWISTS[table.random().nextInt(TWISTS.length)];
+  }
+
+  /** The fog grows back: three cells in front of the play. */
+  @Override
+  protected int moveSize() {
+    return 3;
+  }
+
+  @Override
+  protected void change(TableState table, Pos p) {
+    CellType[] hidden = {CellType.CURSE, CellType.MINUS, CellType.BONUS, CellType.NORMAL};
+    Cell cell = table.grid().cell(p);
+    cell.setType(hidden[table.random().nextInt(hidden.length)]);
+    cell.setFogged(true);
   }
 
   /** @return the pattern switched off in the next play, to show to the player */

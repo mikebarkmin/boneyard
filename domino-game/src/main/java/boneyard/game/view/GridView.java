@@ -1,5 +1,6 @@
 package boneyard.game.view;
 
+import boneyard.core.content.Boss;
 import boneyard.core.model.Grid;
 import boneyard.core.model.OpenEnd;
 import boneyard.core.model.PlacedStone;
@@ -34,6 +35,8 @@ public final class GridView {
   private final CellSprite[][] cells;
   private final Map<PlacedStone, StoneSprite> stones = new IdentityHashMap<>();
   private final List<Sprite> endMarkers = new ArrayList<>();
+  /** A boss's seals and the cells its next move takes. */
+  private final List<Sprite> bossMarks = new ArrayList<>();
   private StoneSprite ghost;
   /** The whole-number scale of the board's pictures. */
   private final int scale;
@@ -196,6 +199,57 @@ public final class GridView {
       ring.setTransparency(this.grid.isDead(end) ? 75 : 10);
       this.endMarkers.add(ring);
       this.stage.add(ring);
+    }
+    this.syncBoss();
+  }
+
+  /**
+   * A boss table: a wax seal on every unbroken seal, red brackets round the cells the boss's next
+   * move takes. A staged stone hides what lies under it.
+   */
+  public void syncBoss() {
+    for (Sprite s : this.bossMarks) {
+      s.remove();
+    }
+    this.bossMarks.clear();
+    Boss boss = this.table.boss();
+    if (boss == null || boss.isBroken() || this.table.isOver()) {
+      return;
+    }
+    for (Pos p : boss.seals()) {
+      if (this.grid.cell(p).occupant() == null) {
+        this.mark(p, "seal", false);
+      }
+    }
+    if (!boss.isStunned()) {
+      for (Pos p : boss.threat()) {
+        if (this.grid.cell(p).isFree()) {
+          this.mark(p, "threat", true);
+        }
+      }
+    }
+  }
+
+  private void mark(Pos p, String picture, boolean pulsing) {
+    Sprite mark = pulsing ? new Pulsing() : new Sprite();
+    mark.addCostume(picture, Assets.ui(picture));
+    mark.setSize(100 * this.scale);
+    mark.setPosition(this.cellX(p.x()), this.cellY(p.y()));
+    mark.setLayer(Layer.FOREGROUND);
+    mark.disableHitbox();
+    this.bossMarks.add(mark);
+    this.stage.add(mark);
+  }
+
+  /** A threat mark breathes, so it reads as a warning and not as part of the ground. */
+  private static final class Pulsing extends Sprite {
+    private double t;
+
+    @Override
+    public void run() {
+      this.t += 0.08;
+      double reduce = boneyard.game.Session.settings.reduceFlashing ? 0.4 : 1;
+      this.setTransparency(15 + 35 * reduce * (0.5 + 0.5 * Math.sin(this.t)));
     }
   }
 

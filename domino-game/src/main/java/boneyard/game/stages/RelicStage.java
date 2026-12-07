@@ -91,4 +91,9 @@ public class RelicStage extends BaseStage {
     }
     this.go(ShopStage.enter(this.run));
   }
+
+  @Override
+  public void whenKeyPressed(org.openpatch.scratch.KeyCode key) {
+    this.escapeToPause(key, this.run, () -> new RelicStage(this.run));
+  }
 }

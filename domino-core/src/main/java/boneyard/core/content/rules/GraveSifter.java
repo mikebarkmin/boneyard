@@ -14,7 +14,7 @@ public final class GraveSifter extends HouseRule {
   private int burials;
 
   public GraveSifter() {
-    super("grave_sifter", Rarity.UNCOMMON);
+    super("grave_sifter", Rarity.RARE);
   }
 
   private double perBurial() {

@@ -51,8 +51,8 @@ public final class TableState implements Serializable {
   private final Deque<Stone> drawPile = new ArrayDeque<>();
   private final List<Stone> hand = new ArrayList<>();
   private final List<Effect> effects = new ArrayList<>();
-  private final JoinRules joinRules;
-  private final int handSize;
+  private JoinRules joinRules;
+  private int handSize;
   private final int maxPerPlay;
   private int playsLeft;
   private int knocksLeft;
@@ -109,6 +109,9 @@ public final class TableState implements Serializable {
     }
     for (Effect e : this.effects) {
       e.onTableStart(this);
+    }
+    if (offer.boss() != null) {
+      offer.boss().beginFight(this);
     }
     List<Stone> shuffled = new ArrayList<>(run.bag());
     Collections.shuffle(shuffled, this.drawRandom);
@@ -323,6 +326,9 @@ public final class TableState implements Serializable {
     this.run.stats().recordPlay(result.total(), this.pending.size());
     this.lastTriggered = result.triggered();
     this.lastPlay = List.copyOf(this.pending);
+    if (this.boss() != null && this.boss().breakSeals(this.pending)) {
+      this.liftBoss();
+    }
     this.pending.clear();
     this.grid.commit();
     this.endPlay();
@@ -341,6 +347,9 @@ public final class TableState implements Serializable {
     }
     this.lastTriggered = EnumSet.noneOf(Pattern.class);
     this.lastPlay = List.of();
+    if (this.boss() != null) {
+      this.boss().clearTurn();
+    }
     if (!this.drawPile.isEmpty()) {
       this.hand.add(this.drawPile.poll());
     }
@@ -354,6 +363,26 @@ public final class TableState implements Serializable {
     for (Effect e : this.effects) {
       e.afterPlay(this);
     }
+    if (this.boss() != null) {
+      this.boss().endTurn(this);
+    }
+  }
+
+  /**
+   * Every seal is broken: the boss's rule is lifted. It leaves the effects (no more scoring twists
+   * or moves), the joints are the table's own again, and a hand it shrank grows back.
+   */
+  private void liftBoss() {
+    Boss boss = this.boss();
+    if (!this.effects.remove(boss)) {
+      return;
+    }
+    JoinRules rules = JoinRules.CLASSIC;
+    for (Effect e : this.effects) {
+      rules = e.joinRules(rules);
+    }
+    this.joinRules = rules;
+    this.handSize = Math.max(3, this.handSize - boss.handSizeDelta());
   }
 
   public boolean canKnock() {

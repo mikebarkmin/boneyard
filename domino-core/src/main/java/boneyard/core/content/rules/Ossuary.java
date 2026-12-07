@@ -10,7 +10,7 @@ import boneyard.core.scoring.ScoreContext;
 public final class Ossuary extends HouseRule {
 
   public Ossuary() {
-    super("ossuary", Rarity.RARE);
+    super("ossuary", Rarity.EPIC);
   }
 
   private double step() {

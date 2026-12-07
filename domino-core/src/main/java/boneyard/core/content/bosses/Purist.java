@@ -3,11 +3,15 @@ package boneyard.core.content.bosses;
 import boneyard.core.content.Boss;
 import boneyard.core.model.Cell;
 import boneyard.core.model.CellType;
+import boneyard.core.model.Pos;
 import boneyard.core.model.Restriction;
 import boneyard.core.run.TableState;
 import boneyard.core.scoring.ScoreContext;
 
-/** The Purist: doubles give no pip points, and a band across the middle takes only doubles. */
+/**
+ * The Purist: doubles give no pip points, a band across the middle takes only doubles, and after
+ * every play two more cells in front of the play do too.
+ */
 public final class Purist extends Boss {
 
   public Purist() {
@@ -25,6 +29,11 @@ public final class Purist extends Boss {
         }
       }
     }
+  }
+
+  @Override
+  protected void change(TableState table, Pos p) {
+    table.grid().cell(p).setRestriction(Restriction.DOUBLES);
   }
 
   @Override

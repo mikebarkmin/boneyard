@@ -1,6 +1,6 @@
 # Boneyard
 
-A roguelike about dominoes: place stones on a grid, build patterns (Fives, Bergen, Lock, Chain,
+A roguelite about dominoes: place stones on a grid, build patterns (Fives, Bergen, Lock, Chain,
 Spinner, …), multiply them with house rules and reach the score line. Eight crypts, a visit to the
 bone artist after every table (she enchants the stones you choose), and ten bosses that twist the rules or reshape the grid.
 The score lines grow like Balatro's, so the runs are won by multiplying; after the Boneyard King the

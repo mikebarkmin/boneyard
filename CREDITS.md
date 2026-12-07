@@ -13,8 +13,9 @@
   SIL Open Font License 1.1 (bundled with scratch-for-java). See `art/pixel/Jersey10-LICENSE.txt`.
 
 ## Sound
-- Sound effects by **Kenney** (https://kenney.nl), CC0, bundled with scratch-for-java.
-- The scoring sounds in `assets/sfx/` are synthesized for this project by `tools/build_sfx.py`.
+- Some sound effects (coins, cloth, pages, bells) by **Kenney** (https://kenney.nl), CC0, bundled with scratch-for-java.
+- The scoring sounds and the foley for stones and buttons in `assets/sfx/` are synthesized for this
+  project by `tools/build_sfx.py`.
 - The music in `assets/music/` is composed and synthesized for this project by `tools/build_music.py`.
 
 ## Other

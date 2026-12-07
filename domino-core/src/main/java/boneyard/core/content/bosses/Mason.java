@@ -2,9 +2,11 @@ package boneyard.core.content.bosses;
 
 import boneyard.core.content.Boss;
 import boneyard.core.content.Layouts;
+import boneyard.core.model.CellType;
+import boneyard.core.model.Pos;
 import boneyard.core.run.TableState;
 
-/** The Mason builds walls that cut the grid into narrow corridors. */
+/** The Mason: a few pillars at the start, then after every play he walls two cells in front of the play. */
 public final class Mason extends Boss {
 
   public Mason() {
@@ -13,6 +15,11 @@ public final class Mason extends Boss {
 
   @Override
   public void onTableStart(TableState table) {
-    Layouts.overlayWalls(table.grid(), Layouts.CORRIDORS);
+    Layouts.overlayWalls(table.grid(), Layouts.PILLARS);
+  }
+
+  @Override
+  protected void change(TableState table, Pos p) {
+    table.grid().cell(p).setType(CellType.WALL);
   }
 }

@@ -36,7 +36,9 @@ import boneyard.core.content.rules.Sniff;
 import boneyard.core.content.rules.Surveyor;
 import boneyard.core.content.rules.TallyMarks;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -91,28 +93,45 @@ public final class HouseRules {
   }
 
   /**
-   * Picks a random rule, weighted by rarity, that is not in {@code exclude}; a rule in
-   * {@code favoured} (the build the player has begun, see {@link Builds}) weighs twice as much, and
-   * so does one in {@code owned}: a second copy is what merges a charm to the next tier.
+   * Picks a random rule that is not in {@code exclude}: first a rarity, by its share of the counter
+   * ({@link Rarity#weight}, among the tiers that still have a rule to give), then a rule of that
+   * tier. Within the tier a rule in {@code favoured} (the build the player has begun, see
+   * {@link Builds}) weighs three times as much, and one in {@code owned} twice: a second copy is
+   * what merges a charm to the next tier.
    *
    * @return the rule, or null if every rule is excluded
    */
   public static HouseRule random(Random random, Set<String> exclude, Set<String> favoured, Set<String> owned) {
-    List<HouseRule> pool = new ArrayList<>();
-    int total = 0;
+    Map<Rarity, List<HouseRule>> tiers = new EnumMap<>(Rarity.class);
     for (HouseRule r : all()) {
-      if (!exclude.contains(r.id())) {
-        pool.add(r);
-        total += weight(r, favoured, owned);
+      if (!exclude.contains(r.id()) && r.rarity().weight > 0) {
+        tiers.computeIfAbsent(r.rarity(), k -> new ArrayList<>()).add(r);
       }
     }
-    if (pool.isEmpty()) {
+    if (tiers.isEmpty()) {
       return null;
     }
+    int total = 0;
+    for (Rarity tier : tiers.keySet()) {
+      total += tier.weight;
+    }
     int roll = random.nextInt(total);
-    for (HouseRule r : pool) {
-      roll -= weight(r, favoured, owned);
+    List<HouseRule> pool = null;
+    for (Map.Entry<Rarity, List<HouseRule>> e : tiers.entrySet()) {
+      pool = e.getValue();
+      roll -= e.getKey().weight;
       if (roll < 0) {
+        break;
+      }
+    }
+    int sum = 0;
+    for (HouseRule r : pool) {
+      sum += weight(r, favoured, owned);
+    }
+    int pick = random.nextInt(sum);
+    for (HouseRule r : pool) {
+      pick -= weight(r, favoured, owned);
+      if (pick < 0) {
         return r;
       }
     }
@@ -120,6 +139,6 @@ public final class HouseRules {
   }
 
   private static int weight(HouseRule rule, Set<String> favoured, Set<String> owned) {
-    return rule.rarity().weight * (favoured.contains(rule.id()) ? 3 : owned.contains(rule.id()) ? 2 : 1);
+    return favoured.contains(rule.id()) ? 3 : owned.contains(rule.id()) ? 2 : 1;
   }
 }
