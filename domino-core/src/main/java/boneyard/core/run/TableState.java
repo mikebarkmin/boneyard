@@ -58,6 +58,8 @@ public final class TableState implements Serializable {
   private int knocksLeft;
   private int playNumber = 1;
   private long score;
+  /** A boss table's half: 2 once its score line was reached the first time (see {@link Boss}). */
+  private int phase = 1;
   private int soulsEarned;
   private final List<PlacedStone> pending = new ArrayList<>();
   private List<PlacedStone> lastPlay = List.of();
@@ -187,8 +189,14 @@ public final class TableState implements Serializable {
     return this.score;
   }
 
+  /** @return the score line; a boss table has it twice (see {@link #phase()}) */
   public long target() {
     return this.offer.target();
+  }
+
+  /** @return 1, or 2 on a boss table once its score line was reached the first time */
+  public int phase() {
+    return this.phase;
   }
 
   public int soulsEarned() {
@@ -328,6 +336,13 @@ public final class TableState implements Serializable {
     this.lastPlay = List.copyOf(this.pending);
     if (this.boss() != null && this.boss().breakSeals(this.pending)) {
       this.liftBoss();
+    }
+    // after the seals: a stone on an old seal still breaks it
+    if (this.boss() != null && this.phase < Boss.LINES && this.score >= this.target()) {
+      // the boss's first line: the score starts again from nothing, the boss rages
+      this.phase++;
+      this.score = 0;
+      this.boss().enterSecondPhase(this);
     }
     this.pending.clear();
     this.grid.commit();

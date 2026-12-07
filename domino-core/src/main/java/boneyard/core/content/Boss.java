@@ -32,8 +32,10 @@ import java.util.Map;
  *   <li><b>Seals.</b> {@value #SEALS} seal cells lie on the grid. A stone on a seal breaks it, and
  *       the boss skips its next move. With every seal broken the boss is beaten before the score:
  *       it moves no more and its rule is lifted for the rest of the table.
- *   <li><b>Rage.</b> At half the score line, or after the second play, the boss rages: its moves
- *       change twice as many cells.
+ *   <li><b>Two lines.</b> A boss table has its score line twice. Reaching it the first time
+ *       empties the score (what the play scored beyond the line is lost, so one huge play cannot end
+ *       the fight), and the boss rages: its moves change twice as many cells, and three fresh seals
+ *       lie on the grid. Reaching the line again beats it.
  * </ul>
  */
 public abstract class Boss implements Effect, Serializable {
@@ -43,8 +45,11 @@ public abstract class Boss implements Effect, Serializable {
   /** The seals on the grid at the start of a boss table. */
   public static final int SEALS = 3;
 
-  /** After this play the boss rages, if half the score line has not brought it there before. */
-  public static final int RAGE_PLAY = 2;
+  /** The score lines of a boss table: the first brings the boss to rage, the second beats it. */
+  public static final int LINES = 2;
+
+  /** Whether the last play reached the first line; reported by the next {@link #endTurn}. */
+  private boolean phaseChange;
 
   private final String id;
 
@@ -89,11 +94,12 @@ public abstract class Boss implements Effect, Serializable {
   }
 
   /**
-   * @return the score line factor of this boss's table. Scores grow fast within a table: at x2 the
-   *     bot won most boss tables in two plays, before the boss had made a move worth the name.
+   * @return the factor of each of the two score lines of this boss's table. Scores grow fast within
+   *     a table: one line at x2 was mostly won in two plays, before the boss had moved twice; two
+   *     lines at x1.5 make runs as hard as one line at x3, and nearly every fight has its second half.
    */
   public double targetFactor() {
-    return 3.0;
+    return 1.5;
   }
 
   // ---- what a boss does: override these ----------------------------------------------------
@@ -215,10 +221,8 @@ public abstract class Boss implements Effect, Serializable {
     if (this.seals == null || this.broken || table.isOver()) {
       return;
     }
-    boolean rageNow = !this.enraged && (table.score() * 2 >= table.target() || table.playNumber() > RAGE_PLAY);
-    if (rageNow) {
-      this.enraged = true;
-    }
+    boolean rageNow = this.phaseChange;
+    this.phaseChange = false;
     boolean skipped = false;
     List<Pos> changed = List.of();
     if (this.stunned) {
@@ -229,6 +233,19 @@ public abstract class Boss implements Effect, Serializable {
     }
     this.threat = new ArrayList<>(this.moves() ? this.plan(table, this.nextMoveSize()) : List.of());
     this.lastTurn = new Turn(before.brokenSeals(), before.beaten(), skipped, changed, rageNow);
+  }
+
+  /**
+   * The first score line is reached: the boss rages from now on, and three fresh seals replace
+   * what is left of the old ones (a boss beaten by its seals stays beaten). Called by the table.
+   */
+  public void enterSecondPhase(TableState table) {
+    this.enraged = true;
+    this.phaseChange = true;
+    if (!this.broken && this.seals != null) {
+      this.seals.clear();
+      this.laySeals(table);
+    }
   }
 
   /** A pass scores nothing, so it breaks no seal; the boss moves all the same. */

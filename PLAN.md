@@ -133,7 +133,7 @@ Fives triggers (+30 pts, +2 mult) and Bergen triggers (+20 pts, +2 mult). With 9
 
 The score lines grow about **240×** from crypt 1 to crypt 8
 (`RunState.HALL_TARGETS`: 200, 450, 1,100, 2,600, 6,400, 14,000, 27,000, 48,000; the second
-table of a crypt ×1.5, the boss ×3, the King ×3). Adding points cannot keep up with that: a run is won by
+table of a crypt ×1.5, the boss ×1.5 twice, the King too). Adding points cannot keep up with that: a run is won by
 **multiplying**. The sources of growth, from steady to explosive:
 
 - **Pattern levels** (flash sheets, one on each counter of Ossa's): each level adds points *and* +2 or +3
@@ -351,9 +351,11 @@ A boss fight has three parts, the same for every boss (`Boss`):
   next move. Break all three and the boss is beaten before the score: it moves no more, and its rule
   is lifted (the Matador's joints are free again, the Hoarder gives the stone back). So every play
   asks: chase points, or break the boss?
-- **Rage.** After your second play, or at half the score line if that comes first, the boss rages: its
-  moves take twice as many cells, the screen shakes, and its theme plays two semitones up and
-  faster (`*_rage.ogg`).
+- **Two lines.** A boss takes its tribute twice (each ×1.5 the crypt's line; "TRIBUTE 1/2"). The first
+  time, the offerings start again from nothing: what a play scores beyond the line is lost, so one
+  huge play cannot end the fight. The boss rages: its moves take twice as many cells, three fresh
+  seals appear, the screen shakes, and its theme plays two semitones up and faster
+  (`*_rage.ogg`). A boss beaten by its seals stays beaten.
 - **Feedback.** Seal pips beside the portrait, the next move under it ("Next: 2 walls"), the changed
   cells pulse with a sound of their own, and the status line says what happened.
 
@@ -370,15 +372,26 @@ A boss fight has three parts, the same for every boss (`Boss`):
 | **The Collapse** | – | – | The edge (row or column) farthest from your stones falls in. |
 | **Final: The Boneyard King** | A different pattern switched off every play. | Fog over half the grid. | The fog grows back over 3 cells. |
 
-**Measured** (bot, 300 runs over the three bags, `Bot` values a seal at a tenth of the score line):
-before the moves and seals, at a boss score line of ×2, the bot won 90–99 % of boss tables, mostly
-in two plays of about six, and touched 2–3 of the boss's cells. With moves and seals at ×2 nothing
-changed: scores grow so steeply within a table that the fight was over before the boss had moved
-twice. At ×3 the bot wins 91–98 % of regular boss tables (the King 80 %), a fight lasts 2.5 plays,
-half of them reach the rage, the bot breaks about 1.9 seals and beats a quarter of the bosses by
-their seals. Runs are won 24 % of the time instead of 31 %. Pushing boss tables to the planned
-70–80 % costs far more: at ×4.5 runs drop to 17 %, at ×6 to 14 %, because the loss stacks over
-eight bosses. Bosses can only become the wall of a run if the ordinary tables get easier.
+**Measured** (bot, 300–400 runs over the three bags, `Bot` values a seal at a tenth of the line).
+Scores grow so steeply within a table that one score line, at ×2, was mostly won in two plays of
+about six, before the boss had moved twice; the bot won 90–99 % of boss tables. Raising one line
+barely touched that (×3: 94 %) but cost the run (31 → 22 % won), because the losses stack over eight
+bosses. Two lines with the score emptied in between:
+
+| Boss setup | Runs won | Bosses won | Plays per fight | Second half reached |
+|---|---|---|---|---|
+| One line ×2 | 29 % | 97 % | 2.2 | 36 % (rage at half) |
+| One line ×3 | 22 % | 94 % | 2.6 | 46 % (rage at half) |
+| Two lines ×1 + ×1 | 30 % | 96 % | 2.9 | 100 % |
+| **Two lines ×1.5 + ×1.5** (chosen) | **22 %** | 93 % | 3.2 | 99 % |
+| Two lines ×2 + ×3 | 9 % | 87 % | 3.6 | 98 % |
+| Two lines ×3 + ×4.5 | 5 % | 82 % | 4.0 | 98 % |
+| Lines ×1.5 + ×3, overflow carried | 15 % | 90 % | 3.0 | 99 % |
+
+Carrying the overflow needs bigger lines for the same difficulty and gives shorter fights. With the
+chosen setup nearly all boss losses happen in the second half (6 % against 1 %), the bot breaks
+2.5 of the six seals, and 19 % of bosses fall to their seals (33 % before fresh seals). Bosses can
+only become the wall of a run if the ordinary tables get easier.
 
 Beating a boss gives a choice of 1 of 3 **boss relics** (`content/relics/`): stronger charms, one
 per boss, the beaten boss's own always among the three. A run holds **one relic at a time** in its

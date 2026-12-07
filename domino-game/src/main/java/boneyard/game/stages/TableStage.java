@@ -99,6 +99,10 @@ public class TableStage extends BaseStage {
   private final Label bossTwist;
   /** A boss's seals beside its portrait: lit while unbroken. */
   private final List<Sprite> sealPips = new ArrayList<>();
+  /** "TRIBUTE", or on a boss table "TRIBUTE 1/2": which of its two lines is being scored. */
+  private Label targetHeading;
+  /** The boss table's half shown so far, to notice when the first line is reached. */
+  private int shownPhase;
   // middle
   private final Label status;
   private static final double CHIP_W = 54;
@@ -190,7 +194,9 @@ public class TableStage extends BaseStage {
     this.bossTwist = new Label("", lx, 17, Style.TEXT, Style.BAD, TextAlign.CENTER, COLUMN_W - 8);
     this.add(this.bossTwist);
     // each label 20 px above its number (6 px clear under the label), the pairs 8 px apart
-    this.add(new Label(I18n.t("table.target"), lx, 4, Style.TEXT, Style.MUTED));
+    this.targetHeading = new Label(I18n.t("table.target"), lx, 4, Style.TEXT, Style.MUTED);
+    this.add(this.targetHeading);
+    this.shownPhase = table.phase();
     this.add(new Label(Style.number(table.target()), lx, -16, Style.TEXT_BIG, Style.BRASS).fitWidth(COLUMN_W - 20));
     this.add(new Label(I18n.t("table.score"), lx, SCORE_Y + 20, Style.TEXT, Style.MUTED));
     this.scoreLabel = new Label("0", lx, SCORE_Y, Style.TEXT_BIG, Style.BONE).fitWidth(COLUMN_W - 20);
@@ -820,12 +826,17 @@ public class TableStage extends BaseStage {
       Sfx.play(this, Sfx.GLASS, 100);
       news = I18n.t("boss.seal.broken", name, boss.sealsBroken(), Boss.SEALS);
     }
-    if (turn.enraged()) {
-      this.fx.shake(8);
-      this.fx.flash(0.3);
+    if (this.table.phase() > this.shownPhase) {
+      // the first line is reached: the score crumbles back to nothing and the boss rages
+      this.shownPhase = this.table.phase();
+      this.fx.shake(10);
+      this.fx.flash(0.35);
+      this.fx.sparks(LEFT_X, SCORE_Y, Style.BAD, 30);
       Sfx.play(this, Sfx.CRUMBLE, 100);
-      Music.playRage(boss);
-      news = I18n.t("boss.rage", name);
+      if (!boss.isBroken()) {
+        Music.playRage(boss);
+      }
+      news = I18n.t("boss.phase2", name);
     }
     if (turn.beaten()) {
       this.fx.shake(10);
@@ -856,8 +867,9 @@ public class TableStage extends BaseStage {
       return;
     }
     for (int i = 0; i < this.sealPips.size(); i++) {
-      this.sealPips.get(i).setTransparency(i < Boss.SEALS - boss.sealsBroken() ? 0 : 80);
+      this.sealPips.get(i).setTransparency(i < boss.seals().size() ? 0 : 80);
     }
+    this.targetHeading.showText(I18n.t("table.target.boss", this.table.phase(), Boss.LINES));
     String line;
     if (boss.isBroken()) {
       line = I18n.t("boss.status.beaten");

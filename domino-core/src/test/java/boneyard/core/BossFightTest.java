@@ -148,20 +148,44 @@ class BossFightTest {
   }
 
   @Test
-  void theBossRagesAfterTheSecondPlay() {
-    TableState table = bossTable("purist", 7, Long.MAX_VALUE / 4);
+  void theFirstLineEmptiesTheScoreAndTheBossRagesWithFreshSeals() {
+    // a line of 1: the first play reaches it, the second beats the boss
+    TableState table = bossTable("purist", 7, 1);
     Boss boss = table.boss();
-    for (int play = 1; play <= 2 && !table.isOver(); play++) {
-      assertFalse(boss.isEnraged());
-      Placement p = clear(table);
-      if (p == null) {
-        return;
-      }
-      table.stage(p);
-      table.play();
-    }
+    table.stage(clear(table));
+    table.play();
+    assertEquals(2, table.phase());
+    assertEquals(0, table.score());
+    assertFalse(table.isOver());
     assertTrue(boss.isEnraged());
+    assertTrue(boss.lastTurn().enraged());
     assertEquals(4, boss.nextMoveSize());
+    assertEquals(Boss.SEALS, boss.seals().size());
+    playOut(table);
+    assertTrue(table.isWon());
+    assertEquals(2, table.phase());
+  }
+
+  /** Plays any legal stone until the table is over. */
+  private static void playOut(TableState table) {
+    while (!table.isOver()) {
+      Placement p = table.hand().stream().flatMap(st -> table.legalMoves(st).stream()).findFirst().orElse(null);
+      if (p == null) {
+        table.pass();
+      } else {
+        table.stage(p);
+        table.play();
+      }
+    }
+  }
+
+  @Test
+  void anOrdinaryTableHasOneLine() {
+    RunState run = RunState.start(BagType.BONE, 3);
+    TableState table = run.startTable(new TableOffer(TableKind.FIRST, TableModifier.PLAIN, null, Layouts.OPEN, 1, 3));
+    playOut(table);
+    assertTrue(table.isWon());
+    assertEquals(1, table.phase());
   }
 
   @Test
