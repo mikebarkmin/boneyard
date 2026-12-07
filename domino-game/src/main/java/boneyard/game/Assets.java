@@ -65,6 +65,12 @@ public final class Assets {
     return orUnknown("assets/bosses/" + id + ".png");
   }
 
+  /** @return the boss raging in the second half of its fight, or its usual portrait */
+  public static String bossRage(String id) {
+    String path = "assets/bosses/" + id + "_rage.png";
+    return exists(path) ? path : boss(id);
+  }
+
   /** 64 x 64: the bone artist and anyone else who talks to the player */
   public static String portrait(String id) {
     return orUnknown("assets/npc/" + id + ".png");

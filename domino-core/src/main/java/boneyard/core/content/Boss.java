@@ -29,13 +29,14 @@ import java.util.Map;
  *       the play goes on. Its next move is shown before the play ({@link #threat()}), so a boss is a
  *       puzzle, not a surprise: a stone laid on a threatened cell takes it away from the boss. A move
  *       never leaves the hand without a legal stone.
- *   <li><b>Seals.</b> {@value #SEALS} seal cells lie on the grid. A stone on a seal breaks it, and
- *       the boss skips its next move. With every seal broken the boss is beaten before the score:
- *       it moves no more and its rule is lifted for the rest of the table.
+ *   <li><b>Seals.</b> {@value #SEALS} seal cells lie on the grid. A stone on a seal breaks it: a soul,
+ *       and the boss skips its next move. With every seal broken the boss is beaten before the score:
+ *       it moves no more and its rule is lifted for the rest of the table, and the run's relic rises a
+ *       tier (or, without a relic to raise, {@value #BEATEN_SOULS} souls).
  *   <li><b>Two lines.</b> A boss table has its score line twice. Reaching it the first time
  *       empties the score (what the play scored beyond the line is lost, so one huge play cannot end
- *       the fight), and the boss rages: its moves change twice as many cells, and three fresh seals
- *       lie on the grid. Reaching the line again beats it.
+ *       the fight), the player gets one more play, and the boss rages: its moves change twice as
+ *       many cells, and three fresh seals lie on the grid. Reaching the line again beats it.
  * </ul>
  */
 public abstract class Boss implements Effect, Serializable {
@@ -47,6 +48,15 @@ public abstract class Boss implements Effect, Serializable {
 
   /** The score lines of a boss table: the first brings the boss to rage, the second beats it. */
   public static final int LINES = 2;
+
+  /** Souls for every broken seal. */
+  public static final int SEAL_SOULS = 1;
+
+  /** Souls for breaking every seal, when the relic cannot rise a tier instead. */
+  public static final int BEATEN_SOULS = 3;
+
+  /** Extra plays for the second half, so reaching the first line late is not a loss foretold. */
+  public static final int SECOND_HALF_PLAYS = 1;
 
   /** Whether the last play reached the first line; reported by the next {@link #endTurn}. */
   private boolean phaseChange;
@@ -70,11 +80,13 @@ public abstract class Boss implements Effect, Serializable {
    * @param skipped whether the boss skipped its move because a seal broke
    * @param changed the cells its move changed
    * @param enraged whether the play brought it to rage
+   * @param souls the souls the broken seals brought
+   * @param relicUp whether breaking every seal raised the relic a tier
    */
-  public record Turn(List<Pos> brokenSeals, boolean beaten, boolean skipped, List<Pos> changed, boolean enraged)
-      implements Serializable {
+  public record Turn(List<Pos> brokenSeals, boolean beaten, boolean skipped, List<Pos> changed, boolean enraged,
+      int souls, boolean relicUp) implements Serializable {
 
-    public static final Turn NONE = new Turn(List.of(), false, false, List.of(), false);
+    public static final Turn NONE = new Turn(List.of(), false, false, List.of(), false, 0, false);
 
     public boolean isEmpty() {
       return this.brokenSeals.isEmpty() && !this.beaten && !this.skipped && this.changed.isEmpty() && !this.enraged;
@@ -208,8 +220,14 @@ public abstract class Boss implements Effect, Serializable {
     } else if (!brokenNow.isEmpty()) {
       this.stunned = true;
     }
-    this.lastTurn = new Turn(List.copyOf(brokenNow), beaten, false, List.of(), false);
+    this.lastTurn = new Turn(List.copyOf(brokenNow), beaten, false, List.of(), false, 0, false);
     return beaten;
+  }
+
+  /** The table paid the broken seals' reward; remembered for the table to show. */
+  public void rewarded(int souls, boolean relicUp) {
+    Turn t = this.lastTurn();
+    this.lastTurn = new Turn(t.brokenSeals(), t.beaten(), t.skipped(), t.changed(), t.enraged(), souls, relicUp);
   }
 
   /**
@@ -232,7 +250,8 @@ public abstract class Boss implements Effect, Serializable {
       changed = this.apply(table);
     }
     this.threat = new ArrayList<>(this.moves() ? this.plan(table, this.nextMoveSize()) : List.of());
-    this.lastTurn = new Turn(before.brokenSeals(), before.beaten(), skipped, changed, rageNow);
+    this.lastTurn = new Turn(before.brokenSeals(), before.beaten(), skipped, changed, rageNow, before.souls(),
+        before.relicUp());
   }
 
   /**

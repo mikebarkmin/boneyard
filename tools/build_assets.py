@@ -944,6 +944,13 @@ def build_ui() -> None:
                       ".kRRrrrrrrRRk.", "..kkRRRRRRkk..", "....kkkkkk...."],
          {"k": INK0, "R": RED2, "r": RED1, "B": BONE3})
     save(seal, out("ui", "seal.png"), always=True)
+    # a boss's two tributes beside "TRIBUTE 1/2": a brass diamond, hollow until paid
+    for name, fill, shine in (("tribute_open", INK1, INK2), ("tribute_paid", BRASS3, BRASS4)):
+        mark = canvas(9, 9)
+        plot(mark, 0, 0, ["....k....", "...kBk...", "..kBffk..", ".kBffffk.", "kBffffffk", ".kffffbk.",
+                          "..kffbk..", "...kbk...", "....k...."],
+             {"k": INK0, "B": shine, "f": fill, "b": BRASS1 if name == "tribute_paid" else INK0})
+        save(mark, out("ui", name + ".png"), always=True)
     # the cell a boss's next move takes: red hatching and a dashed red rim, unlike the brass
     # corner brackets of an open end
     threat = canvas(20, 20)

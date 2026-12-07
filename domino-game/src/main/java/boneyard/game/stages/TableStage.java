@@ -101,6 +101,10 @@ public class TableStage extends BaseStage {
   private final List<Sprite> sealPips = new ArrayList<>();
   /** "TRIBUTE", or on a boss table "TRIBUTE 1/2": which of its two lines is being scored. */
   private Label targetHeading;
+  /** A boss table's two tributes beside the heading: hollow until paid. */
+  private final List<Sprite> tributeMarks = new ArrayList<>();
+  /** The boss's portrait in the left column; it changes to the raging one in the second half. */
+  private IconSlot bossPortrait;
   /** The boss table's half shown so far, to notice when the first line is reached. */
   private int shownPhase;
   // middle
@@ -156,7 +160,7 @@ public class TableStage extends BaseStage {
     this.tableName = boss != null ? Names.boss(boss)
         : modifier == TableModifier.PLAIN ? I18n.t("table.kind." + table.offer().kind().name())
             : Names.modifier(modifier);
-    this.tableDesc = boss != null ? Names.bossDesc(boss) + "\n\n" + I18n.t("boss.fight")
+    this.tableDesc = boss != null ? Names.bossDesc(boss) + "\n" + I18n.t("boss.fight")
         : modifier == TableModifier.PLAIN ? I18n.t("table.plain") : Names.modifierDesc(modifier);
 
     // ---- left column: where we are and the numbers ------------------------------------------
@@ -172,7 +176,8 @@ public class TableStage extends BaseStage {
         TextAlign.CENTER, COLUMN_W - 20));
     if (boss != null) {
       IconSlot portrait = new IconSlot(this.tooltip, lx, BOSS_PORTRAIT_Y);
-      portrait.setIcon(Assets.boss(boss.id()));
+      portrait.setIcon(table.phase() > 1 && !boss.isBroken() ? Assets.bossRage(boss.id()) : Assets.boss(boss.id()));
+      this.bossPortrait = portrait;
       this.add(portrait);
       for (int i = 0; i < Boss.SEALS; i++) {
         Sprite pip = new Sprite();
@@ -197,6 +202,17 @@ public class TableStage extends BaseStage {
     this.targetHeading = new Label(I18n.t("table.target"), lx, 4, Style.TEXT, Style.MUTED);
     this.add(this.targetHeading);
     this.shownPhase = table.phase();
+    if (boss != null) {
+      for (int i = 0; i < Boss.LINES; i++) {
+        Sprite mark = new Sprite();
+        mark.addCostume("open", Assets.ui("tribute_open"));
+        mark.addCostume("paid", Assets.ui("tribute_paid"));
+        mark.setPosition(lx + (i == 0 ? -50 : 50), 4);
+        mark.disableHitbox();
+        this.tributeMarks.add(mark);
+        this.add(mark);
+      }
+    }
     this.add(new Label(Style.number(table.target()), lx, -16, Style.TEXT_BIG, Style.BRASS).fitWidth(COLUMN_W - 20));
     this.add(new Label(I18n.t("table.score"), lx, SCORE_Y + 20, Style.TEXT, Style.MUTED));
     this.scoreLabel = new Label("0", lx, SCORE_Y, Style.TEXT_BIG, Style.BONE).fitWidth(COLUMN_W - 20);
@@ -292,7 +308,7 @@ public class TableStage extends BaseStage {
     // the relic carried from a beaten boss lingers at the edges of the screen
     this.fx.relicAura(BoardStyle.ofRelic(run.relic()));
     if (boss != null && !table.isOver() && table.playNumber() == 1 && table.pending().isEmpty()) {
-      this.intro = new BossIntro(this, this.fx, boss, style.tint(), run.hall());
+      this.intro = new BossIntro(this, this.fx, boss, style.tint(), run.hall(), table.target());
     }
   }
 
@@ -821,10 +837,14 @@ public class TableStage extends BaseStage {
     }
     for (Pos p : turn.brokenSeals()) {
       this.fx.sparks(this.grid.cellX(p.x()), this.grid.cellY(p.y()), Style.BRASS_LIGHT, 24);
+      this.fx.sparks(this.grid.cellX(p.x()), this.grid.cellY(p.y()), Style.SOULS, 12);
+    }
+    if (!turn.brokenSeals().isEmpty()) {
+      Sfx.play(this, Sfx.COIN, 80);
     }
     if (!turn.brokenSeals().isEmpty() && !turn.beaten()) {
       Sfx.play(this, Sfx.GLASS, 100);
-      news = I18n.t("boss.seal.broken", name, boss.sealsBroken(), Boss.SEALS);
+      news = I18n.t("boss.seal.broken", name, Boss.SEALS - boss.seals().size(), Boss.SEALS, turn.souls());
     }
     if (this.table.phase() > this.shownPhase) {
       // the first line is reached: the score crumbles back to nothing and the boss rages
@@ -835,6 +855,8 @@ public class TableStage extends BaseStage {
       Sfx.play(this, Sfx.CRUMBLE, 100);
       if (!boss.isBroken()) {
         Music.playRage(boss);
+        this.bossPortrait.setIcon(Assets.bossRage(boss.id()));
+        this.fx.sparks(LEFT_X, BOSS_PORTRAIT_Y, Style.BAD, 30);
       }
       news = I18n.t("boss.phase2", name);
     }
@@ -843,7 +865,13 @@ public class TableStage extends BaseStage {
       this.fx.flash(0.5);
       Sfx.play(this, Sfx.BELL, 100);
       Music.playPlot(boss);
-      news = I18n.t("boss.beaten", name);
+      if (turn.relicUp()) {
+        this.refreshRules();
+        this.fx.sparks(this.relicSlot.getX(), this.relicSlot.getY(), Style.BRASS_LIGHT, 40);
+        news = I18n.t("boss.beaten.relic", name, Names.rule(this.run.relic()), Names.tier(this.run.relic().tier()));
+      } else {
+        news = I18n.t("boss.beaten.souls", name, turn.souls());
+      }
     }
     boss.clearTurn();
     return news;
@@ -870,6 +898,10 @@ public class TableStage extends BaseStage {
       this.sealPips.get(i).setTransparency(i < boss.seals().size() ? 0 : 80);
     }
     this.targetHeading.showText(I18n.t("table.target.boss", this.table.phase(), Boss.LINES));
+    for (int i = 0; i < this.tributeMarks.size(); i++) {
+      boolean paid = i + 1 < this.table.phase() || this.table.isWon();
+      this.tributeMarks.get(i).switchCostume(paid ? "paid" : "open");
+    }
     String line;
     if (boss.isBroken()) {
       line = I18n.t("boss.status.beaten");

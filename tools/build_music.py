@@ -8,8 +8,8 @@ and wildlife sit under the outdoor music, with a quiet hearth in the studio. Eve
 seamless loop: the reverb tail is wrapped round to the start.
 
     python3 tools/build_music.py            # writes the .ogg files (needs numpy, scipy, ffmpeg)
-    python3 tools/build_music.py --bosses-only
-    python3 tools/build_music.py --rage-only   # only the rage variants, from the boss .ogg files
+    python3 tools/build_music.py --bosses-only # individual boss themes and all rage tracks
+    python3 tools/build_music.py --rage-only   # compose only the eleven rage tracks
 
 Tracks (the game picks one per screen, see Music.java):
   title    the Boneyard theme: bone xylophone over an organ, a bell and a choir
@@ -17,9 +17,10 @@ Tracks (the game picks one per screen, see Music.java):
   studio   Ossa's studio: a waltz on harp and music box
   boss     fallback for a boss without a theme
   boss_*   a theme for each boss, keyed by its game ID
-  *_rage   each boss theme two semitones up and 12 % faster: the boss's second phase
+  *_rage   second-phase arrangements in the original key, 18 % faster with drums and pulsing bass
 """
 import argparse
+from contextvars import ContextVar
 from dataclasses import dataclass
 import os
 import subprocess
@@ -33,6 +34,7 @@ from scipy.signal import butter, fftconvolve, sosfilt
 RATE = 44100
 OUT = os.path.join(os.path.dirname(__file__), "..", "domino-game", "src", "main", "resources", "assets", "music")
 RNG = np.random.default_rng(11)
+INSTRUMENT_RNG = ContextVar("instrument_rng", default=RNG)
 
 NAMES = {"C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6, "Gb": 6, "G": 7,
          "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11}
@@ -71,6 +73,7 @@ def adsr(n, attack, release, decay=None):
 
 def pad(freqs, seconds, bright=4.0, attack=1.2):
     """A slow, soft string-and-air pad: detuned saw-like partials, darkened."""
+    rng = INSTRUMENT_RNG.get()
     t = t_of(seconds)
     y = np.zeros_like(t)
     vib = 1 + 0.003 * np.sin(2 * np.pi * 4.5 * t)
@@ -80,7 +83,7 @@ def pad(freqs, seconds, bright=4.0, attack=1.2):
         time = np.cumsum(motion) / RATE
         for f in freqs:
             ff = f * 2 ** (cents / 1200)
-            phase = 2 * np.pi * ff * time + RNG.random() * 6.28
+            phase = 2 * np.pi * ff * time + rng.random() * 6.28
             for n in range(1, 9):
                 y += np.sin(phase * n) * np.exp(-n / bright) / n
     return y * adsr(len(t), attack, min(1.5, seconds / 2)) / (len(freqs) * 3)
@@ -88,21 +91,23 @@ def pad(freqs, seconds, bright=4.0, attack=1.2):
 
 def organ(freqs, seconds):
     """A church organ: drawbar partials and a slow tremolo."""
+    rng = INSTRUMENT_RNG.get()
     t = t_of(seconds)
     y = np.zeros_like(t)
     trem = 1 + 0.08 * np.sin(2 * np.pi * 5.5 * t)
     for f in freqs:
         for n, a in ((0.5, 0.5), (1, 1.0), (2, 0.6), (3, 0.35), (4, 0.25), (6, 0.12)):
-            y += a * np.sin(2 * np.pi * f * n * t + RNG.random() * 6.28)
+            y += a * np.sin(2 * np.pi * f * n * t + rng.random() * 6.28)
     return y * trem * adsr(len(t), 0.08, 0.4) / len(freqs)
 
 
 def choir(freqs, seconds):
     """'Ooh': partials shaped by two vowel formants, a gentle vibrato."""
+    rng = INSTRUMENT_RNG.get()
     t = t_of(seconds)
     y = np.zeros_like(t)
     for f in freqs:
-        vib = 1 + 0.006 * np.sin(2 * np.pi * (5 + RNG.random()) * t + RNG.random() * 6)
+        vib = 1 + 0.006 * np.sin(2 * np.pi * (5 + rng.random()) * t + rng.random() * 6)
         phase = 2 * np.pi * f * np.cumsum(vib) / RATE
         for n in range(1, 14):
             fn = f * n
@@ -130,10 +135,11 @@ def music_box(freq, seconds=1.2):
 
 def pluck(freq, seconds=1.5, bright=0.5):
     """A plucked string (Karplus-Strong), computed a period at a time."""
+    rng = INSTRUMENT_RNG.get()
     n = int(RATE * seconds)
     period = max(2, int(RATE / freq))
     y = np.zeros(n + period)
-    noise = RNG.uniform(-1, 1, period)
+    noise = rng.uniform(-1, 1, period)
     # soften the pluck: a darker string
     for _ in range(int(3 * (1 - bright)) + 1):
         noise = 0.5 * (noise + np.roll(noise, 1))
@@ -144,14 +150,14 @@ def pluck(freq, seconds=1.5, bright=0.5):
         block = 0.5 * (prev + np.roll(prev, 1)) * decay
         end = min(start + period, n + period)
         y[start:end] = block[: end - start]
-    return y[period:] * adsr(n, 0.002, 0.08) * RNG.uniform(0.9, 1.1)
+    return y[period:] * adsr(n, 0.002, 0.08) * rng.uniform(0.9, 1.1)
 
 
 def bass(freq, seconds, sustain=False):
     t = t_of(seconds)
     env = adsr(len(t), 0.01, 0.2) if sustain else adsr(len(t), 0.005, 0.15, 0.6)
     return (np.sin(2 * np.pi * freq * t) + 0.35 * np.sin(4 * np.pi * freq * t)
-            + 0.1 * np.sin(6 * np.pi * freq * t)) * env * RNG.uniform(0.9, 1.1)
+            + 0.1 * np.sin(6 * np.pi * freq * t)) * env * INSTRUMENT_RNG.get().uniform(0.9, 1.1)
 
 
 def bell(freq, seconds=4.0):
@@ -169,14 +175,14 @@ def drum(seconds=0.6, pitch=60):
     t = t_of(seconds)
     f = pitch * (1 + 1.2 * np.exp(-t / 0.04))
     y = np.sin(2 * np.pi * np.cumsum(f) / RATE) * np.exp(-t / 0.16)
-    y += RNG.standard_normal(len(t)) * np.exp(-t / 0.01) * 0.15
+    y += INSTRUMENT_RNG.get().standard_normal(len(t)) * np.exp(-t / 0.01) * 0.15
     return y
 
 
 def tick(seconds=0.12):
     """A bone knocked on wood."""
     t = t_of(seconds)
-    return (np.sin(2 * np.pi * 1800 * t) * np.exp(-t / 0.008) + RNG.standard_normal(len(t))
+    return (np.sin(2 * np.pi * 1800 * t) * np.exp(-t / 0.008) + INSTRUMENT_RNG.get().standard_normal(len(t))
             * np.exp(-t / 0.004) * 0.3)
 
 
@@ -429,14 +435,18 @@ def studio():
     return tr.render(1.8, 0.25)
 
 
+BOSS_PROGRESSION = ("Am", "Am", "Bb", "Am", "Am", "F", "E", "E")
+BOSS_OSTINATO = ("A2", "A2", "A3", "A2", "A#2", "A2", "E3", "A2")
+BOSS_LAMENT = ("E5:4", "F5:2 E5:2", "F5:4", "E5:3 D5:1", "C5:2 B4:2", "C5:4", "B4:2 G#4:2", "B4:4")
+BOSS_BONE_MOTIF = ("A5:4", "-:4", "A#5:4", "-:4", "-:4", "A5:4", "G#5:4", "-:4")
+
+
 def boss():
     """A boss plot: 16 bars of 4/4 at 96 bpm, a heartbeat, a creeping bass, the choir."""
-    prog = ["Am", "Am", "Bb", "Am", "Am", "F", "E", "E"] * 2
     tr = Track(96, 16 * 4)
-    ostinato = ["A2", "A2", "A3", "A2", "A#2", "A2", "E3", "A2"]
-    for i, c in enumerate(prog):
+    for i, c in enumerate(BOSS_PROGRESSION * 2):
         shift = {"Bb": 1, "F": -4, "E": -5}.get(c, 0)
-        for k, n in enumerate(ostinato):
+        for k, n in enumerate(BOSS_OSTINATO):
             f = hz(n) * 2 ** (shift / 12)
             tr.add(bass(f, tr.seconds(0.5) + 0.1), i * 4 + k * 0.5, 0.32 if k % 2 == 0 else 0.22)
         # the heartbeat: lub-dub
@@ -450,9 +460,8 @@ def boss():
         tr.add(choir([hz(n) for n in CHORDS[c][2:5]], tr.seconds(4) + 0.6), i * 4, 0.28, -0.25)
         if i % 4 == 0:
             tr.add(bell(hz("A2"), 4.0), i * 4, 0.3, 0.2)
-    lament = ["E5:4", "F5:2 E5:2", "F5:4", "E5:3 D5:1", "C5:2 B4:2", "C5:4", "B4:2 G#4:2", "B4:4"]
-    melody(tr, lament, 8, 4, lambda f: choir([f], 2.6), 0.35, 0.3)
-    melody(tr, ["A5:4", "-:4", "A#5:4", "-:4", "-:4", "A5:4", "G#5:4", "-:4"], 0, 4, bone, 0.18, -0.4)
+    melody(tr, BOSS_LAMENT, 8, 4, lambda f: choir([f], 2.6), 0.35, 0.3)
+    melody(tr, BOSS_BONE_MOTIF, 0, 4, bone, 0.18, -0.4)
     add_wind(tr, np.random.default_rng(23), dark=True)
     return tr.render(2.4, 0.3)
 
@@ -583,10 +592,158 @@ def boss_theme(theme):
     return track.render(2.4, 0.27)
 
 
+RAGE_TEMPO = 1.18
+
+
+@dataclass(frozen=True)
+class RageRhythm:
+    tom_pitch: int
+    accents: tuple[int, ...]
+    offbeat: float = 0.5
+    lead_octave: int = 1
+
+
+RAGE_RHYTHMS = {
+    "mason": RageRhythm(62, (0, 2)),
+    "accountant": RageRhythm(66, (0, 3)),
+    "matador": RageRhythm(73, (0, 3)),
+    "purist": RageRhythm(53, (0,)),
+    "frost": RageRhythm(59, (0, 2), lead_octave=-1),
+    "hoarder": RageRhythm(65, (0,)),
+    "mirror": RageRhythm(55, (1, 3)),
+    "gambler": RageRhythm(68, (0, 2), offbeat=2 / 3),
+    "collapse": RageRhythm(46, (0, 3, 5)),
+    "king": RageRhythm(50, (0, 2)),
+}
+
+
+def rage_tom(pitch, seconds):
+    hit = drum(seconds, pitch)
+    return hit * adsr(len(hit), 0.004, 0.065)
+
+
+def rage_rim():
+    hit = tick()
+    t = np.arange(len(hit)) / RATE
+    noise = INSTRUMENT_RNG.get().standard_normal(len(hit))
+    crack = band_noise(noise, 950, 4400) * np.exp(-t / 0.023)
+    return (hit + 0.65 * crack) * adsr(len(hit), 0.001, 0.020)
+
+
+def add_rage_rhythm(track, chords, meter, rhythm, ostinato=None):
+    for bar, chord in enumerate(chords):
+        start = bar * meter
+        root, fifth, *upper = [hz(note) for note in CHORDS[chord]]
+        if ostinato is None:
+            pitches = (root, root, fifth / 2, root, root, root, 2 * root, fifth / 2)
+        else:
+            pitches = tuple(root * ratio for ratio in ostinato)
+
+        for beat in range(meter):
+            accent = beat in rhythm.accents
+            pitch = rhythm.tom_pitch if accent else rhythm.tom_pitch * 1.18
+            pan = 0.16 * (-1) ** beat
+            track.add(rage_tom(pitch, track.seconds(0.75)), start + beat, 0.56 if accent else 0.37, pan)
+            track.add(rage_rim(), start + beat + rhythm.offbeat, 0.18 if accent else 0.14, -pan * 2)
+            eighths = ((0, rhythm.offbeat), (rhythm.offbeat, 1 - rhythm.offbeat))
+            for step, (offset, duration) in enumerate(eighths):
+                pulse = bass(pitches[(2 * beat + step) % len(pitches)], track.seconds(duration * 0.92))
+                track.add(np.tanh(1.7 * pulse), start + beat + offset, (0.32 if accent else 0.26) - 0.05 * step)
+
+        if bar % 4 == 3:
+            for offset, pitch, pan in ((0.25, 1.55, -0.5), (0.5, 1.3, 0.4), (0.75, 0.92, 0)):
+                track.add(rage_tom(rhythm.tom_pitch * pitch, track.seconds(0.55)),
+                          start + meter - 1 + offset, 0.34, pan)
+
+        cadence = bar - (len(chords) - 4)
+        if cadence >= 0:
+            # Raise one more chord tone an octave each bar and close up the final stabs.
+            voicing = upper[cadence:] + [2 * note for note in upper[:cadence]]
+            stab = np.tanh(1.4 * organ(voicing, track.seconds(0.8)))
+            stab_beats = (0.5, meter - 1.0)
+            if cadence >= 2:
+                stab_beats += (meter - 0.5,)
+            for beat in stab_beats:
+                track.add(stab, start + beat, 0.15 + 0.03 * cadence, 0.46)
+
+
+def rage_lead(voice):
+    def play(freq):
+        return np.tanh(2.2 * voice(freq))
+    return play
+
+
+def rage_boss_theme(theme, rhythm):
+    bpm = theme.bpm * RAGE_TEMPO
+    phrase = len(theme.chords)
+    # Keep whole phrases and give the fast or short-meter themes time to develop.
+    passes = max(3, int(np.ceil(29 * bpm / (60 * phrase * theme.meter))))
+    chords = theme.chords * passes
+    track = Track(bpm, len(chords) * theme.meter)
+    for bar, chord in enumerate(chords):
+        start = bar * theme.meter
+        root, _, *upper = [hz(note) for note in CHORDS[chord]]
+        track.add(theme.backing(upper, track.seconds(theme.meter) + 0.65), start, 0.32, -0.24)
+        for i, beat in enumerate(theme.accents):
+            hit = theme.percussion()
+            attack = int(RATE * 0.004)
+            hit[:attack] *= np.linspace(0, 1, attack)
+            track.add(hit, start + beat, 0.20 if i == 0 else 0.12, (-1) ** i * 0.36)
+        if bar >= len(chords) - phrase and bar % 2 == 0:
+            track.add(bell(root, 2.0), start, 0.13, -0.18)
+
+    for i in range(passes):
+        final = i == passes - 1
+        notes = theme.motif[:-1] + (theme.ending,) if final else theme.motif
+        octave = -1 if i == 1 else 0
+        # Keep the low answer and put the saturated double on the other side of the stereo field.
+        double = 0 if i == 1 else rhythm.lead_octave
+        melody(track, notes, i * phrase, theme.meter, theme.lead, 0.47, 0.16, octave=octave)
+        melody(track, notes, i * phrase, theme.meter, rage_lead(theme.lead), 0.30 if final else 0.21,
+               -0.32, octave=double)
+    add_rage_rhythm(track, chords, theme.meter, rhythm)
+    return track.render(1.9, 0.21)
+
+
+def rage_fallback():
+    track = Track(96 * RAGE_TEMPO, 64)
+    chords = BOSS_PROGRESSION * 2
+    for bar, chord in enumerate(chords):
+        root, _, *upper = [hz(note) for note in CHORDS[chord]]
+        track.add(choir(upper, track.seconds(4) + 0.6), bar * 4, 0.34, -0.25)
+        if bar % 4 == 0:
+            track.add(bell(root, 4.0), bar * 4, 0.25, 0.2)
+    def chant(freq):
+        return choir([freq], 2.4)
+
+    melody(track, BOSS_BONE_MOTIF, 0, 4, bone, 0.34, -0.4)
+    melody(track, BOSS_BONE_MOTIF, 0, 4, rage_lead(bone), 0.18, 0.32, octave=-1)
+    melody(track, BOSS_LAMENT, 8, 4, chant, 0.45, 0.30)
+    melody(track, BOSS_LAMENT, 8, 4, rage_lead(chant), 0.30, -0.32, octave=-1)
+    ostinato = tuple(hz(note) / hz("A2") for note in BOSS_OSTINATO)
+    add_rage_rhythm(track, chords, 4, RageRhythm(54, (0, 2)), ostinato)
+    add_wind(track, INSTRUMENT_RNG.get(), dark=True)
+    return track.render(2.1, 0.23)
+
+
+def rage_variants():
+    # Scope the per-track generator to all the instruments, including the shared theme voices.
+    for name in ("boss", *BOSS_THEMES):
+        rng = np.random.default_rng([11, *name.encode("ascii")])
+        token = INSTRUMENT_RNG.set(rng)
+        try:
+            if name == "boss":
+                save("boss_rage", rage_fallback())  # Match the shared theme's 0.8 peak.
+            else:
+                save(f"boss_{name}_rage", rage_boss_theme(BOSS_THEMES[name], RAGE_RHYTHMS[name]), peak=0.56)
+        finally:
+            INSTRUMENT_RNG.reset(token)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bosses-only", action="store_true", help="regenerate only the individual boss themes")
-    parser.add_argument("--rage-only", action="store_true", help="derive only the rage variants of the boss themes")
+    parser.add_argument("--bosses-only", action="store_true", help="regenerate the individual boss themes and all rage tracks")
+    parser.add_argument("--rage-only", action="store_true", help="compose only the eleven rage tracks")
     args = parser.parse_args()
     os.makedirs(OUT, exist_ok=True)
     if args.rage_only:
@@ -602,22 +759,6 @@ def main():
         for name, make in (("title", title), ("crypt", crypt), ("studio", studio), ("boss", boss)):
             save(name, make())
     rage_variants()
-
-
-RAGE = 2 ** (2 / 12)   # two semitones up; played faster by the same factor
-
-
-def rage_variants():
-    """A boss's second phase: its theme raised two semitones, so it plays 12 % faster and tenser.
-    Resampling keeps the loop seamless, since the whole file is stretched alike."""
-    for name in sorted(os.listdir(OUT)):
-        if not name.startswith("boss") or not name.endswith(".ogg") or name.endswith("_rage.ogg"):
-            continue
-        src = os.path.join(OUT, name)
-        dst = os.path.join(OUT, name[:-4] + "_rage.ogg")
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-af",
-                        f"asetrate=44100*{RAGE:.6f},aresample=44100", "-c:a", "libvorbis", "-q:a", "4", dst],
-                       check=True)
 
 
 if __name__ == "__main__":

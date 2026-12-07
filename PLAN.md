@@ -347,15 +347,20 @@ would, the boss takes it back.
 
 A boss fight has three parts, the same for every boss (`Boss`):
 
-- **Seals.** Three wax seals lie on the grid. A stone on a seal breaks it, and the boss skips its
-  next move. Break all three and the boss is beaten before the score: it moves no more, and its rule
-  is lifted (the Matador's joints are free again, the Hoarder gives the stone back). So every play
+- **Seals.** Three wax seals lie on the grid. A stone on a seal breaks it: +1 soul, and the boss
+  skips its next move. Break all three and the boss is beaten before the score: it moves no more,
+  its rule is lifted (the Matador's joints are free again, the Hoarder gives the stone back), and the
+  run's relic rises a tier (+3 souls when there is no relic or it is at tier IV). The bot breaks
+  about 2.4 seals per fight, so seals pay 2–3 souls a boss; runs are won as often as without them. So every play
   asks: chase points, or break the boss?
 - **Two lines.** A boss takes its tribute twice (each ×1.5 the crypt's line; "TRIBUTE 1/2"). The first
   time, the offerings start again from nothing: what a play scores beyond the line is lost, so one
-  huge play cannot end the fight. The boss rages: its moves take twice as many cells, three fresh
-  seals appear, the screen shakes, and its theme plays two semitones up and faster
-  (`*_rage.ogg`). A boss beaten by its seals stays beaten.
+  huge play cannot end the fight. You get one more play, so a first line reached late is not a loss
+  foretold. The boss rages: its moves take twice as many cells, three fresh seals appear, the screen
+  shakes, its portrait turns to its raging one (`bosses/<id>_rage.png`) and its rage arrangement
+  plays (`*_rage.ogg`). A boss beaten by its seals stays beaten. The rule is told where it cannot be
+  missed: the boss's entrance says "Takes its tribute twice: 2 × 1,350", the table choice shows
+  "2×1,350", and two brass diamonds beside "TRIBUTE 1/2" fill as the tributes are paid.
 - **Feedback.** Seal pips beside the portrait, the next move under it ("Next: 2 walls"), the changed
   cells pulse with a sound of their own, and the status line says what happened.
 
@@ -388,7 +393,9 @@ bosses. Two lines with the score emptied in between:
 | Two lines ×3 + ×4.5 | 5 % | 82 % | 4.0 | 98 % |
 | Lines ×1.5 + ×3, overflow carried | 15 % | 90 % | 3.0 | 99 % |
 
-Carrying the overflow needs bigger lines for the same difficulty and gives shorter fights. With the
+The extra play for the second half (added after a player lost a fight that reached its first line on
+the second-to-last play) moves the chosen setup from 22 % to 23 % of runs won and from 93 % to 94 % of
+boss fights won. Carrying the overflow needs bigger lines for the same difficulty and gives shorter fights. With the
 chosen setup nearly all boss losses happen in the second half (6 % against 1 %), the bot breaks
 2.5 of the six seals, and 19 % of bosses fall to their seals (33 % before fresh seals). Bosses can
 only become the wall of a run if the ordinary tables get easier.

@@ -33,7 +33,8 @@ final class BossIntro {
   private static final int LEAVE = 18;
   private static final double PORTRAIT_X = -200;
   private static final double TEXT_X = 90;
-  private static final double BAND_H = 150;
+  /** Tall enough for a three-line twist and the tribute line under it. */
+  private static final double BAND_H = 184;
 
   private final Stage stage;
   private final ScreenFx fx;
@@ -46,13 +47,15 @@ final class BossIntro {
   private final Label kicker;
   private final Label name;
   private final Label twist;
+  /** "Takes its tribute twice: 2 × 1,350". */
+  private final Label tribute;
   private final List<Sprite> sprites = new ArrayList<>();
   private final List<Text> texts = new ArrayList<>();
   private int tick;
   private int hold = HOLD;
   private boolean running = true;
 
-  BossIntro(Stage stage, ScreenFx fx, Boss boss, Color color, int hall) {
+  BossIntro(Stage stage, ScreenFx fx, Boss boss, Color color, int hall, long target) {
     this.stage = stage;
     this.fx = fx;
     this.veil.addCostume("white", Assets.ui("white"));
@@ -80,7 +83,9 @@ final class BossIntro {
     this.name = new Label(Names.boss(boss), TEXT_X, 12, Style.TEXT_HUGE, color).withShadow().fitWidth(380);
     this.twist = new Label(Names.bossDesc(boss), TEXT_X, -24, Style.TEXT, Style.BONE, TextAlign.CENTER, 410)
         .withShadow();
-    for (Label l : List.of(this.kicker, this.name, this.twist)) {
+    this.tribute = new Label(I18n.t("boss.intro.tribute", Boss.LINES, Style.number(target)), TEXT_X, -84,
+        Style.TEXT, Style.BRASS_LIGHT).withShadow();
+    for (Label l : List.of(this.kicker, this.name, this.twist, this.tribute)) {
       l.onLayer(Layer.UI);
       this.texts.add(l);
       stage.add(l);
@@ -152,6 +157,7 @@ final class BossIntro {
     this.name.setPosition(tx, 18);
     this.kicker.setPosition(tx, 50);
     this.twist.setPosition(tx, -16);
+    this.tribute.setPosition(tx, -80);
     boolean visible = in > 0 && !(this.still && out >= 1);
     for (Text text : this.texts) {
       if (visible) {

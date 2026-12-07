@@ -108,6 +108,7 @@ class BossFightTest {
     table.stage(covering(table, seal));
     table.play();
     assertEquals(1, boss.sealsBroken());
+    assertEquals(Boss.SEAL_SOULS, boss.lastTurn().souls());
     assertFalse(boss.seals().contains(seal));
     assertTrue(boss.lastTurn().skipped());
     assertTrue(boss.lastTurn().changed().isEmpty());
@@ -117,12 +118,16 @@ class BossFightTest {
   }
 
   @Test
-  void breakingEverySealLiftsTheBossRule() {
+  void breakingEverySealLiftsTheBossRuleAndPays() {
     // the Hoarder takes a stone from the hand; beaten, it gives it back
     for (long seed = 1; seed <= 40; seed++) {
-      TableState table = bossTable("hoarder", seed, Long.MAX_VALUE / 4);
+      RunState run = RunState.start(BagType.BONE, seed);
+      run.setRelic(boneyard.core.content.relics.Relics.create("frozen_heart"));
+      TableState table = run.startTable(new TableOffer(TableKind.BOSS, TableModifier.PLAIN, Bosses.create("hoarder"),
+          Layouts.OPEN, Long.MAX_VALUE / 4, 5));
       Boss boss = table.boss();
       int hand = table.handSize();
+      int souls = run.souls();
       while (!table.isOver() && !boss.isBroken()) {
         // as many stones as a play takes, each covering a seal or getting closest to one
         for (int k = 0; k < table.maxPerPlay() && table.canStage(); k++) {
@@ -139,6 +144,10 @@ class BossFightTest {
       }
       if (boss.isBroken()) {
         assertEquals(hand + 1, table.handSize());
+        // a soul for each seal, and the relic a tier up
+        assertTrue(run.souls() >= souls + Boss.SEALS * Boss.SEAL_SOULS, "souls " + souls + " -> " + run.souls());
+        assertEquals(2, run.relic().tier());
+        assertTrue(boss.lastTurn().relicUp());
         assertFalse(table.effects().contains(boss));
         assertTrue(boss.threat().isEmpty());
         return;
@@ -152,9 +161,11 @@ class BossFightTest {
     // a line of 1: the first play reaches it, the second beats the boss
     TableState table = bossTable("purist", 7, 1);
     Boss boss = table.boss();
+    int plays = table.playsLeft();
     table.stage(clear(table));
     table.play();
     assertEquals(2, table.phase());
+    assertEquals(plays, table.playsLeft(), "the second half gives the play back");
     assertEquals(0, table.score());
     assertFalse(table.isOver());
     assertTrue(boss.isEnraged());

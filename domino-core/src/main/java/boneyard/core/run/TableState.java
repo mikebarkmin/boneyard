@@ -334,14 +334,20 @@ public final class TableState implements Serializable {
     this.run.stats().recordPlay(result.total(), this.pending.size());
     this.lastTriggered = result.triggered();
     this.lastPlay = List.copyOf(this.pending);
-    if (this.boss() != null && this.boss().breakSeals(this.pending)) {
-      this.liftBoss();
+    if (this.boss() != null) {
+      boolean beaten = this.boss().breakSeals(this.pending);
+      if (beaten) {
+        this.liftBoss();
+      }
+      this.rewardSeals(beaten);
     }
     // after the seals: a stone on an old seal still breaks it
     if (this.boss() != null && this.phase < Boss.LINES && this.score >= this.target()) {
       // the boss's first line: the score starts again from nothing, the boss rages
       this.phase++;
       this.score = 0;
+      // a fresh start: the second half never begins with no play left
+      this.playsLeft += Boss.SECOND_HALF_PLAYS;
       this.boss().enterSecondPhase(this);
     }
     this.pending.clear();
@@ -381,6 +387,29 @@ public final class TableState implements Serializable {
     if (this.boss() != null) {
       this.boss().endTurn(this);
     }
+  }
+
+  /**
+   * Broken seals pay: a soul each, and breaking every seal raises the relic a tier (souls instead
+   * when there is no relic or it is at the top tier).
+   */
+  private void rewardSeals(boolean beaten) {
+    int souls = this.boss().lastTurn().brokenSeals().size() * Boss.SEAL_SOULS;
+    boolean relicUp = false;
+    if (beaten) {
+      boneyard.core.content.HouseRule relic = this.run.relic();
+      if (relic != null && relic.tier() < boneyard.core.content.HouseRule.MAX_TIER) {
+        relic.raiseTier();
+        relicUp = true;
+      } else {
+        souls += Boss.BEATEN_SOULS;
+      }
+    }
+    if (souls > 0) {
+      this.run.addSouls(souls);
+      this.soulsEarned += souls;
+    }
+    this.boss().rewarded(souls, relicUp);
   }
 
   /**
