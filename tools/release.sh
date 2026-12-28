@@ -30,6 +30,9 @@ find "$STAGING/boneyard" -type f ! -name "*.java" ! -name "*.properties" -delete
 # Assets: assets/** -> assets/**
 cp -r assets "$STAGING/assets"
 
+# The license travels with the source.
+cp LICENSE "$STAGING/LICENSE"
+
 # A short readme so the project explains itself inside Codebude.
 cat > "$STAGING/README.md" <<'EOF'
 # Boneyard
@@ -49,11 +52,13 @@ Run it: open `boneyard/game/Main.java` and press Run. The entry point is
 - `assets/` — pictures, sounds, music and shaders.
 
 Saves (profile, settings, the run in progress) go to the project's `saves/` folder as JSON.
+
+License: GPLv3 or later, see LICENSE.
 EOF
 
 cd "$STAGING"
 if command -v zip >/dev/null 2>&1; then
-  zip -qr "$OLDPWD/$OUT" boneyard assets README.md
+  zip -qr "$OLDPWD/$OUT" boneyard assets README.md LICENSE
 else
   python3 -c "
 import zipfile, os

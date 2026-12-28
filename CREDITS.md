@@ -1,7 +1,11 @@
 # Credits
 
+## Creation
+- The game was created with **Claude Opus 5.5**, **Mistral 5 Flash** and **Codex Astra 6.3**.
+
 ## Code
-- Built with **scratch-for-java** 7.2.1 by OpenPatch (https://github.com/openpatch/scratch-for-java).
+- Built with **scratch-for-java** by OpenPatch (https://github.com/openpatch/scratch-for-java),
+  MIT license; built from the local checkout via `tools/use-local-scratch.sh`.
 
 ## Art
 - **Stones, grid cells, UI and logo:** pixel art drawn by `tools/build_assets.py` for this project.
@@ -21,3 +25,6 @@
 ## Other
 - Kenney's domino pack (CC0) was the starting point for the first stone designs; the stones are now
   our own pixel art and the pack is no longer part of the project.
+
+## License
+- **GPLv3 or later** (SPDX: GPL-3.0-or-later), Copyright (C) 2026 Mike Barkmin. See `LICENSE`.

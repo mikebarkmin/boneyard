@@ -81,3 +81,13 @@ Pixel art on a 640 × 360 stage. To change or add pictures see **[ART.md](ART.md
 - [PLAN.md](PLAN.md): the design (rules, content, bosses, shop, architecture, milestones)
 - [ART.md](ART.md): sizes, names and palette for every picture
 - [CREDITS.md](CREDITS.md)
+
+## License
+
+Boneyard is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3 of
+the License, or (at your option) any later version. See [LICENSE](LICENSE) for the full text.
+
+Copyright (C) 2026 Mike Barkmin
+
+SPDX-License-Identifier: GPL-3.0-or-later
