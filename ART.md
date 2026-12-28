@@ -7,7 +7,7 @@ every pixel stays a sharp square. Scratch for Java does this for us: `Window.use
 
 ## Adding or changing a picture
 
-1. Open the PNG in `domino-game/src/main/resources/assets/` with a pixel editor
+1. Open the PNG in `assets/` with a pixel editor
    (Aseprite, LibreSprite, Pixelorama, GIMP with the pencil tool).
 2. Draw, save as PNG with transparency.
 3. Start the game. That's it. No build step for single pictures.
@@ -158,7 +158,7 @@ use this for your own art too: draw large on a 32 × 32 (or 64 × 64) grid with 
 
 ## Checking all screens quickly
 
-    mvn -q -pl domino-game exec:java -Dexec.args="--debug --tour"
+    mvn -q exec:java -Dexec.args="--debug --tour"
 
 The tour shows every screen for five seconds each, with a few moves already played, then
 the board of every boss, a big play scoring (soul fire, step 21) and the crypt choice in endless

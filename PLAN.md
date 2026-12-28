@@ -174,8 +174,8 @@ table of a crypt ×1.5, the boss ×1.5 twice, the King too). Adding points canno
 ### 1.3a Builds and replayability
 
 A run should be able to go several ways, decided by what Ossa happens to offer. The simulator
-checks this: `mvn -q -pl domino-sim exec:java -Dexec.args="200 BONE 6 all"` plays every
-**strategy** (`domino-sim/Strategy.java`: the charms, flash sheets and enchantments a build buys
+checks this: `mvn -q -f sim/pom.xml exec:java -Dexec.args="200 BONE 6 all"` plays every
+**strategy** (`sim/src/main/java/boneyard/sim/Strategy.java`: the charms, flash sheets and enchantments a build buys
 and keeps) with every bag, and prints the win rate, the crypt reached, the endless depth, and how
 often the build found its key charm and how strong it grew. One strategy runs with
 `-Dexec.args="200 BONE 6 chain"`, the old shop-everything bot with no fourth argument.
@@ -440,7 +440,7 @@ with reduced motion nothing slides.
 | King (endless only) | Bone Crown | x2.5 Mult |
 
 **Design guardrail:** every boss grid must still allow at least one legal opening with the
-starting bag. The `domino-sim` bot (see 6.1) checks this for every boss layout.
+starting bag. The sim bot (see 6.1) checks this for every boss layout.
 
 ---
 
@@ -553,7 +553,7 @@ It includes fullscreen, pixel-art scaling, music streaming, gamepads and rebinda
 ### 6.1 Principle: core vs. view
 
 ```
-domino-core/     Pure Java, NO scratch dependency → unit-testable and simulatable
+src/boneyard/core/ Pure Java, NO scratch dependency → unit-testable and simulatable
   model/         Stone, Half, Bag, Hand, Grid, Cell, CellType, Placement, OpenEnd, Joint
   layouts/       Grid templates (walls, starting cells) for tables and bosses
   rules/         LegalMoves, MatchRule (Identical, Matador7, Wild…)
@@ -562,7 +562,7 @@ domino-core/     Pure Java, NO scratch dependency → unit-testable and simulata
   run/           RunState, Hall, Table, Shop, Economy, SeededRandom
   events/        GameEvent bus (StonePlaced, PatternTriggered, TableWon…)
 
-domino-game/     scratch-for-java presentation
+src/boneyard/game/ scratch-for-java presentation
   Main.java      Window setup (640×360 pixel art, whole-number scaling: 2× on Steam Deck, 3× at 1080p)
   stages/        TitleStage, HallStage, TableStage, ShopStage, CollectionStage, SettingsStage
   sprites/       StoneSprite, CellSprite, HandView, GridView, ScorePopup, RuleSlotSprite, BossSprite
@@ -572,7 +572,7 @@ domino-game/     scratch-for-java presentation
   save/          scratch-save, JSON run snapshot
   steam/         SteamService interface + steamworks4j impl + NoSteam stub
 
-domino-sim/      Headless balancing bot: plays 10,000 seeded runs → score curves (CSV)
+sim/               Headless balancing bot: plays 10,000 seeded runs → score curves (CSV)
 ```
 
 **Why this split works for a reference implementation:**
@@ -641,7 +641,7 @@ and the board as a slightly magical, living surface. Do *not* copy Balatro's CRT
 
 ## 7. Assets
 
-All art is **pixel art at its real size** in `domino-game/src/main/resources/assets/`. `ART.md`
+All art is **pixel art at its real size** in `assets/`. `ART.md`
 explains sizes, names, the palette and how to add pictures by hand.
 
 | Asset | Source |
@@ -668,7 +668,7 @@ explains sizes, names, the palette and how to add pictures by hand.
 | M1 | **Core prototype** | Grid, legal moves, hand, plays/knocks, 4 patterns, 3 cell types, one table | **It's fun** after 20 test tables. Do a paper prototype first! |
 | M2 | Run loop | Halls, score lines, shop (stones, removal, patterns), save | A full 8-hall run with no specials |
 | M3 | Content 1 | 15 house rules, 6 inlays, 6 tools, 4 bosses with grid twists, cell shop | Synergy builds feel distinct |
-| M4 | Simulator and balancing | `domino-sim`, score curve tuning | Win rate targets per bag |
+| M4 | Simulator and balancing | `sim`, score curve tuning | Win rate targets per bag |
 | M5 | Content to 1.0 | 40 rules, 15 tools, 10 bosses, 5 bags, stakes, collection | Content complete |
 | M6 | Platform | i18n EN/DE, gamepad, Steam Deck layout, Steamworks, cloud saves | Deck Verified checklist passes |
 | M7 | Polish | Juice (score animation, shake, sounds), full shader pass (6.3), shader gallery, effects settings, music, tutorial | Playtest NPS goal; 60 fps on Steam Deck |

@@ -1,5 +1,10 @@
 # build output
 target/
+dist/
+dependency-reduced-pom.xml
+
+# saves written next to the project when it runs from this folder
+/saves/
 
 # IDE files
 .project

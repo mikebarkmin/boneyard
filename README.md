@@ -12,42 +12,69 @@ that unlock through achievements. Winning opens the next of eight depths for tha
 daily dig is the same run for everyone. The collection keeps what you found and your last runs.
 
 Boneyard is also a **reference implementation for [scratch-for-java](https://github.com/openpatch/scratch-for-java)**:
-the code is written to be read and learned from.
+the code is written to be read and learned from. See the [Scratch for Java demo guide](docs/scratch4j-issues.md)
+for examples to study, workarounds in 7.2.1 and proposed API changes.
 
 ## Build and run
 
-Needs Java 21 and Maven.
+Needs Java 21, Maven, and a checkout of Scratch for Java (the game builds against the library's
+current state, like [painter](../painter) does).
 
-    mvn -q -pl domino-game -am install    # build the game and install its matching core
-    mvn -q -pl domino-game exec:java       # start the game
+    tools/use-local-scratch.sh                # build the library, install it as local.scratch4j:scratch-all:dev
+    mvn -q install                            # build and test the game
+    mvn -q exec:java                          # play
 
-Run the build command again after changing the core. You can also launch the standalone
-build with `java -jar domino-game/target/boneyard.jar`.
+`SCRATCH4J_DIR` points the first script at another checkout (default
+`~/Sources/openpatch/scratch-for-java`). You can also launch the standalone
+build with `java -jar target/boneyard.jar`.
 
 Options (after `-Dexec.args=`): `--debug` (F1: +20 souls, F2: end the table now, F3: win the table now; F12 then G on the title
 screen: shader gallery), `--tour` (shows every screen in turn; `mvn … -Dtour.from=21` starts at a later step).
 
-Balance simulation with a bot that plays whole runs:
+Balance simulation with a bot that plays whole runs (built separately, after `mvn install`):
 
-    mvn -q -pl domino-sim exec:java -Dexec.args="300 BONE 10"   # runs, bag, beam width
-    mvn -q -pl domino-sim exec:java -Dexec.args="200 BONE 6 all"  # every build with every bag
-    mvn -q -pl domino-sim exec:java -Dexec.args="200 BONE 6 all 4"  # the same, four depths down
+    mvn -q -f sim/pom.xml exec:java -Dexec.args="300 BONE 10"   # runs, bag, beam width
+    mvn -q -f sim/pom.xml exec:java -Dexec.args="200 BONE 6 all"  # every build with every bag
+    mvn -q -f sim/pom.xml exec:java -Dexec.args="200 BONE 6 all 4"  # the same, four depths down
 
-## Modules
+## Codebude release
 
-| Module | What |
+The repository layout **is** the [Codebude](https://github.com/openpatch/codebude) project
+format: sources in `src/boneyard/`, assets in `assets/`. To pack a release zip that Codebude
+imports directly:
+
+    tools/release.sh               # builds dist/boneyard-codebude-<version>.zip
+
+Then import the zip at [codebude.openpatch.org](https://codebude.openpatch.org/) (New project →
+Java → drop the zip into the file tree). The entry point is `boneyard.game.Main`.
+`tools/verify-codebude.mjs` checks a release headlessly: it imports the zip into a local
+Codebude (chromium), runs the game and exercises the JSON save round trip.
+
+Three things differ from the desktop version in Codebude's browser runtime, and the code works
+around them: full screen uses `window.setFullScreen(true)` (the static `Window.useFullScreen()`
+does nothing there), saves are JSON (`SaveData`) instead of Java serialization, and the language
+bundle asks for `Locale.ROOT` for English (no `ResourceBundle.Control` to prevent fallback).
+
+## Layout
+
+| Path | What |
 |---|---|
-| `domino-core` | The game rules as plain Java, no graphics: grid, legal moves, patterns, scoring, house rules, bosses, shop, runs. Unit-tested. |
-| `domino-game` | The scratch-for-java front end: stages (screens), sprites, shaders, sounds, texts in English and German. |
-| `domino-sim` | A headless bot (beam search over previews) for balancing. |
+| `src/boneyard/core/` | The game rules as plain Java, no graphics: grid, legal moves, patterns, scoring, house rules, bosses, shop, runs. Unit-tested in `test/boneyard/core/`. |
+| `src/boneyard/game/` | The scratch-for-java front end: stages (screens), sprites, shaders, sounds. |
+| `src/boneyard/lang/` | The English and German texts (`.properties`). |
+| `assets/` | Pictures, sounds, music and shaders, referenced as `assets/…` in the code. |
+| `sim/` | A headless bot (beam search over previews) for balancing; its own Maven project, not part of the release zip. |
+| `tools/` | Asset generators, `use-local-scratch.sh`, `release.sh`, `verify-codebude.mjs`. |
 
 The core never knows about the screen. The scoring engine returns a list of steps; the game
 only replays them as an animation (`ScoreAnimator`). That split is the main idea worth copying.
+Saves (settings, profile, the run in progress) are JSON via scratch4j's `SaveData`: on the
+desktop in the user's data folder, in Codebude in the project's `saves/` folder.
 
 ## Art
 
 Pixel art on a 640 × 360 stage. To change or add pictures see **[ART.md](ART.md)**: open a PNG in
-`domino-game/src/main/resources/assets/`, draw, save, run.
+`assets/`, draw, save, run.
 
 ## Documents
 
