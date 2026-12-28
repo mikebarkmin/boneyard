@@ -1,5 +1,9 @@
 # Boneyard
 
+<p align="center">
+  <img src="art/steam/store/main-capsule.jpg" alt="Boneyard cover art: the gold wordmark and the Boneyard King, a skeletal monarch with a crown of ivory dominoes, over a dark crypt" width="800">
+</p>
+
 A roguelite about dominoes: place stones on a grid, build patterns (Fives, Bergen, Lock, Chain,
 Spinner, …), multiply them with house rules and reach the score line. Eight crypts, a visit to the
 bone artist after every table (she enchants the stones you choose), and ten bosses that twist the rules or reshape the grid.
